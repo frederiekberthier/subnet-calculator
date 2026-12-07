@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { analyzePage } from '../../src/exercises/analyze'
 import { binaryPage } from '../../src/exercises/binary'
 import { subnetPage } from '../../src/exercises/subnet'
 import { ipv6Page } from '../../src/exercises/ipv6'
+import { quizPage } from '../../src/exercises/quiz'
 import { applyStaticTexts, getLang, initLang, setLang } from '../../src/i18n'
 import { en } from '../../src/i18n/en'
 import { nl } from '../../src/i18n/nl'
@@ -68,6 +69,30 @@ describe('Engelse versie: geen Nederlandse tekst meer', () => {
       expect(text.match(DUTCH)?.[0], text.slice(0, 300)).toBeUndefined()
     })
   }
+
+  it('toets: startscherm, opgaves, bevestiging en resultaat met uitwerking', () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, text: async () => '' }) as Response))
+    setLang('en')
+    const root = render(quizPage, '#/toets?seed=3&aantal=2')
+    const screens: string[] = [root.textContent!]
+    const name = root.querySelector<HTMLInputElement>('#quiz-name')!
+    name.value = 'Alex'
+    name.dispatchEvent(new Event('input'))
+    root.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }))
+    root.querySelector<HTMLElement>('[data-action="submit-quiz"]')!.click()
+    // Ook de verborgen opgave en de dialoog: alle tekst van het scherm.
+    screens.push(root.textContent!)
+    root.querySelector<HTMLElement>('[data-action="confirm"]')!.click()
+    root.querySelectorAll('details').forEach((d) => d.setAttribute('open', ''))
+    screens.push(root.textContent!)
+    for (const screen of screens) {
+      const text = screen.replace(/\s+/g, ' ')
+      expect(text.match(DUTCH)?.[0], text.slice(0, 300)).toBeUndefined()
+    }
+    const attrs = [...root.querySelectorAll('[aria-label], [title]')].map((el) => `${el.getAttribute('aria-label') ?? ''} ${el.getAttribute('title') ?? ''}`)
+    for (const value of attrs) expect(value.match(DUTCH)?.[0], value).toBeUndefined()
+    vi.unstubAllGlobals()
+  })
 
   it('ook de attributen (aria-label, title) zijn vertaald', () => {
     setLang('en')

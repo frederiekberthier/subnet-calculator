@@ -7,6 +7,7 @@ import { binaryPage } from './exercises/binary'
 import { analyzePage } from './exercises/analyze'
 import { subnetPage } from './exercises/subnet'
 import { ipv6Page } from './exercises/ipv6'
+import { quizPage } from './exercises/quiz'
 
 document.querySelector('#year')!.textContent = String(new Date().getFullYear())
 
@@ -21,6 +22,7 @@ const router = startRouter(
     '/analyse': analyzePage,
     '/subnetten': subnetPage,
     '/ipv6': ipv6Page,
+    '/toets': quizPage,
   },
   notFoundPage,
 )

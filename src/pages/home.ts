@@ -27,6 +27,12 @@ export const homePage: Page = (root) => {
         </a>`,
         )
         .join('')}
+      <a class="card card-quiz" href="#/toets">
+        <span class="card-nr" aria-hidden="true">✓</span>
+        <h2>${m.nav.quiz}</h2>
+        <p>${m.home.cards.quiz}</p>
+        <span class="card-cta">${m.home.startQuiz} <span aria-hidden="true">›››</span></span>
+      </a>
     </div>`
 }
 
