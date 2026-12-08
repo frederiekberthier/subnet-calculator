@@ -13,8 +13,8 @@ import { clearProgressMemory } from '../../src/ui/quiz-state'
 
 const SEED = 42
 const COUNT = 3
-const HASH = `#/toets?seed=${SEED}&aantal=${COUNT}`
-const exercises = generateQuiz(SEED, COUNT)
+const HASH = `#/toets?seed=${SEED}`
+const exercises = generateQuiz(SEED)
 
 let root: HTMLElement
 
@@ -60,7 +60,9 @@ function fillCorrect(i: number, ex: SubnetExercise) {
   }
 }
 
-const fieldCount = (ex: SubnetExercise) => 5 + 4 * ex.askIndices.length
+/** Elke toetsopgave: 5 berekeningsvelden + 4 adressen voor elk van de 2 subnetten. */
+const FIELDS = 13
+const fieldCount = (_ex: SubnetExercise) => FIELDS
 
 beforeEach(() => {
   sessionStorage.clear()
@@ -78,15 +80,15 @@ afterEach(() => {
 })
 
 describe('toets: startscherm', () => {
-  it('#/toets toont het startscherm en zet seed, aantal en versie in de URL', () => {
+  it('#/toets toont het startscherm en zet seed en versie in de URL, zonder aantal', () => {
     render('#/toets')
     expect(root.querySelector('h1')!.textContent).toBe('Toets subnetten')
-    expect(root.querySelector('.lead')!.textContent).toContain('5 opgaves')
+    expect(root.querySelector('.lead')!.textContent).toContain('3 opgaves')
     expect(root.querySelector('.lead')!.textContent).toContain('Expert')
     const q = new URLSearchParams(location.hash.split('?')[1])
     expect(q.get('seed')).toMatch(/^\d+$/)
-    expect(q.get('aantal')).toBe('5')
-    expect(q.get('v')).toBe('3')
+    expect(q.has('aantal')).toBe(false)
+    expect(q.get('v')).toBe('3.2')
   })
 
   it('Start toets is pas bruikbaar met een naam', () => {
@@ -117,6 +119,13 @@ describe('toets: startscherm', () => {
     render(`${HASH}&v=1`)
     expect(root.querySelector('.notice')).not.toBeNull()
   })
+
+  it('een link van versie 1 van de toets (aantal=5, v=3) toont de melding en 3 opgaves', () => {
+    render('#/toets?seed=12345&aantal=5&v=3')
+    expect(root.querySelector('.notice')).not.toBeNull()
+    expect(root.querySelector('.lead')!.textContent).toContain('3 opgaves')
+    expect(location.hash).toBe('#/toets?seed=12345&v=3.2')
+  })
 })
 
 describe('toets: opgaves', () => {
@@ -132,7 +141,8 @@ describe('toets: opgaves', () => {
   })
 
   it('zelfde velden als de oefening Subnetten', () => {
-    expect(visible().querySelectorAll('.subnet-card')).toHaveLength(exercises[0].askIndices.length)
+    const legends = [...visible().querySelectorAll('.subnet-card legend')].map((l) => l.textContent)
+    expect(legends).toEqual(['Subnet 1', `Subnet ${exercises[0].askIndices[1] + 1}`])
     for (const id of ['q1-borrowed', 'q1-newprefix', 'q1-subnets', 'q1-hosts']) expect(input(id)).not.toBeNull()
   })
 
@@ -255,7 +265,7 @@ describe('toets: resultaat', () => {
     expect(meta.textContent).toContain('An <b>Peeters</b>')
     expect(meta.textContent).toContain('81.82.83.84')
     expect(meta.textContent).toContain(new Date().toLocaleDateString('nl-BE', { dateStyle: 'short' } as Intl.DateTimeFormatOptions))
-    expect(meta.querySelector('a')!.getAttribute('href')).toContain(`#/toets?seed=${SEED}&aantal=${COUNT}&v=3`)
+    expect(meta.querySelector('a')!.getAttribute('href')).toContain(`#/toets?seed=${SEED}&v=3.2`)
   })
 
   it('uitwerking per opgave met "jij: …" naast een fout antwoord', () => {
@@ -275,7 +285,7 @@ describe('toets: resultaat', () => {
     const text = (writeText.mock.calls[0] as unknown as [string])[0]
     expect(text).toContain('Naam: An <b>Peeters</b>')
     expect(text).toContain('IP-adres: 81.82.83.84')
-    expect(text).toContain(`#/toets?seed=${SEED}&aantal=${COUNT}&v=3`)
+    expect(text).toContain(`#/toets?seed=${SEED}&v=3.2`)
     expect(text).toContain('Totaalscore:')
     expect(text).toContain('Opgave 3: 0/')
     expect(root.querySelector<HTMLElement>('.quiz-copy-fallback')!.hidden).toBe(true)
@@ -302,12 +312,13 @@ describe('toets: resultaat', () => {
     for (const selector of ['.site-header', '.site-footer', '.actions']) expect(print).toContain(selector)
   })
 
-  it('Nieuwe toets: andere seed, zelfde aantal, startscherm', () => {
+  it('Nieuwe toets: andere seed, geen aantal, startscherm met 3 opgaves', () => {
     click('[data-action="new-quiz"]')
     quizPage(root)
     const q = new URLSearchParams(location.hash.split('?')[1])
     expect(q.get('seed')).not.toBe(String(SEED))
-    expect(q.get('aantal')).toBe(String(COUNT))
+    expect(q.has('aantal')).toBe(false)
+    expect(root.querySelector('.lead')!.textContent).toContain('3 opgaves')
     expect(root.querySelector('.quiz-start')).not.toBeNull()
   })
 

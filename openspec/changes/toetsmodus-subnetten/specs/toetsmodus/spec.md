@@ -22,21 +22,45 @@ Het systeem SHALL een toetspagina aanbieden op de route `#/toets`, bereikbaar vi
 
 ### Requirement: Inhoud van de toets
 
-Een toets SHALL uitsluitend bestaan uit opgaves van oefening 3 (Subnetten) op niveau Expert, met dezelfde velden en dezelfde didactische regels als de oefening Subnetten. Standaard bevat een toets 5 opgaves.
+Een toets SHALL altijd uit precies 3 opgaves van oefening 3 (Subnetten) op niveau Expert bestaan, met dezelfde velden en dezelfde didactische regels als de oefening Subnetten, behalve het aantal uit te schrijven subnetten (zie "Twee subnetten per opgave").
 
-#### Scenario: Standaardtoets
+#### Scenario: Altijd 3 opgaves
 
-- **WHEN** de student een toets start via een link zonder `aantal`
-- **THEN** bevat de toets 5 subnetopgaves, allemaal op niveau Expert
+- **WHEN** de student een toets start
+- **THEN** bevat de toets 3 subnetopgaves, allemaal op niveau Expert
 
 #### Scenario: Zelfde velden als de oefening
 
 - **WHEN** de student een toetsopgave bekijkt
 - **THEN** vraagt de opgave geleende bits, nieuw masker, nieuwe prefix, aantal subnetten, hosts per subnet en de uitgeschreven subnetten, net als oefening 3
 
+### Requirement: Twee subnetten per opgave
+
+In elke toetsopgave SHALL de student precies 2 subnetten uitschrijven: altijd subnet 1 en daarnaast één ander subnet, willekeurig gekozen uit subnet 2 tot en met het laatste subnet. De keuze SHALL bepaald worden door de toetsseed, zodat dezelfde toetslink dezelfde subnetten vraagt.
+
+#### Scenario: Subnet 1 en een willekeurig ander subnet
+
+- **WHEN** een opgave 16 subnetten oplevert
+- **THEN** vraagt de opgave subnet 1 en één subnet tussen subnet 2 en subnet 16
+
+#### Scenario: Slechts 2 subnetten
+
+- **WHEN** een opgave 2 subnetten oplevert
+- **THEN** vraagt de opgave subnet 1 en subnet 2
+
+#### Scenario: Niet altijd hetzelfde tweede subnet
+
+- **WHEN** de student meerdere toetsen met een verschillende seed maakt
+- **THEN** is het tweede gevraagde subnet niet altijd hetzelfde (niet steeds subnet 2 of het laatste subnet)
+
+#### Scenario: Velden per opgave
+
+- **WHEN** de student een toetsopgave bekijkt
+- **THEN** heeft de opgave 13 velden: 5 berekeningsvelden en 4 adressen voor elk van de 2 subnetten
+
 ### Requirement: Toetslink bepaalt de toets
 
-De toetslink SHALL de parameters `seed`, `aantal` en `v` bevatten. Dezelfde `seed`, `aantal` en `v` SHALL voor iedereen exact dezelfde opgaves in dezelfde volgorde geven. `aantal` SHALL tussen 1 en 10 liggen; een ontbrekende of ongeldige waarde wordt 5.
+De toetslink SHALL de parameters `seed` en `v` bevatten. Dezelfde `seed` en `v` SHALL voor iedereen exact dezelfde opgaves en gevraagde subnetten in dezelfde volgorde geven. Een parameter `aantal` in de link SHALL genegeerd en uit de URL verwijderd worden. `v` SHALL ook wijzigen wanneer de samenstelling van de toets wijzigt, zodat een oudere toetslink herkend wordt.
 
 #### Scenario: Gedeelde toetslink
 
@@ -46,16 +70,16 @@ De toetslink SHALL de parameters `seed`, `aantal` en `v` bevatten. Dezelfde `see
 #### Scenario: Link zonder seed
 
 - **WHEN** de student `#/toets` opent zonder `seed`
-- **THEN** kiest het systeem een willekeurige seed en zet het `seed`, `aantal` en `v` in de URL
+- **THEN** kiest het systeem een willekeurige seed en zet het `seed` en `v` in de URL
 
-#### Scenario: Ongeldig aantal
+#### Scenario: Link met aantal
 
-- **WHEN** de link `aantal=50` of `aantal=abc` bevat
-- **THEN** bevat de toets 5 opgaves en staat `aantal=5` in de URL
+- **WHEN** de link `aantal=5` of `aantal=10` bevat
+- **THEN** bevat de toets 3 opgaves en staat er geen `aantal` meer in de URL
 
 #### Scenario: Link van een oudere versie
 
-- **WHEN** de toetslink een `v` bevat die verschilt van de huidige generatorversie
+- **WHEN** de toetslink een `v` bevat die verschilt van de huidige versie van de toets (bv. een link van vóór deze wijziging met `v=3`)
 - **THEN** toont de pagina de melding dat de opgaves kunnen verschillen van wat gedeeld werd
 
 ### Requirement: Startscherm
@@ -71,6 +95,11 @@ Voor de toets begint SHALL het systeem een startscherm tonen met uitleg (aantal 
 
 - **WHEN** het IP-adres niet opgevraagd kan worden (geen verbinding, server zonder PHP, lokale ontwikkelserver)
 - **THEN** toont het startscherm "IP-adres: onbekend", kan de toets toch starten en vermeldt het resultaat "onbekend"
+
+#### Scenario: IPv4- of IPv6-adres
+
+- **WHEN** de computer van de student de server via IPv4 bereikt
+- **THEN** toont het startscherm het IPv4-adres; bereikt hij de server via IPv6 (de site heeft een IPv4- en een IPv6-adres), dan toont het startscherm dat IPv6-adres
 
 #### Scenario: Starten zonder naam IS NIET MOGELIJK
 
@@ -125,13 +154,13 @@ De score SHALL per veld berekend worden met dezelfde controleregels als oefening
 
 #### Scenario: Gedeeltelijk juiste opgave
 
-- **WHEN** de student in een opgave met 21 velden er 18 juist invult
-- **THEN** telt die opgave voor 18/21 in de score
+- **WHEN** de student in een opgave met 13 velden er 11 juist invult
+- **THEN** telt die opgave voor 11/13 in de score
 
 #### Scenario: Totaalscore
 
-- **WHEN** de student over alle opgaves 87 van de 101 velden juist heeft
-- **THEN** toont het resultaat 87/101 en 86 %
+- **WHEN** de student over de 3 opgaves 33 van de 39 velden juist heeft
+- **THEN** toont het resultaat 33/39 en 85 %
 
 #### Scenario: Adres met één fout vakje
 
@@ -172,7 +201,7 @@ De resultaatpagina SHALL een knop hebben die een tekstversie van het resultaat n
 
 ### Requirement: Toets bewaren binnen het tabblad
 
-Naam, datum, IP-adres, antwoorden, huidige opgave en ingediende status SHALL bewaard blijven in hetzelfde browsertabblad, zodat herladen of een taalwissel de toets niet wist. Een andere toetslink (andere `seed` of `aantal`) SHALL een eigen, lege toets geven.
+Naam, datum, IP-adres, antwoorden, huidige opgave en ingediende status SHALL bewaard blijven in hetzelfde browsertabblad, zodat herladen of een taalwissel de toets niet wist. Een andere toetslink (andere `seed` of `v`) SHALL een eigen, lege toets geven.
 
 #### Scenario: Pagina herladen tijdens de toets
 
@@ -191,12 +220,12 @@ Naam, datum, IP-adres, antwoorden, huidige opgave en ingediende status SHALL bew
 
 ### Requirement: Nieuwe toets
 
-Op de resultaatpagina SHALL een knop "Nieuwe toets" een toets met een nieuwe willekeurige seed en hetzelfde aantal starten.
+Op de resultaatpagina SHALL een knop "Nieuwe toets" een toets met een nieuwe willekeurige seed starten.
 
 #### Scenario: Nieuwe toets starten
 
 - **WHEN** de student op "Nieuwe toets" klikt
-- **THEN** opent het startscherm van een toets met een andere seed en hetzelfde aantal opgaves
+- **THEN** opent het startscherm van een toets met een andere seed, opnieuw met 3 opgaves
 
 ### Requirement: Tweetalig
 

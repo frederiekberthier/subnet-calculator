@@ -73,7 +73,7 @@ describe('Engelse versie: geen Nederlandse tekst meer', () => {
   it('toets: startscherm, opgaves, bevestiging en resultaat met uitwerking', () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, text: async () => '' }) as Response))
     setLang('en')
-    const root = render(quizPage, '#/toets?seed=3&aantal=2')
+    const root = render(quizPage, '#/toets?seed=3')
     const screens: string[] = [root.textContent!]
     const name = root.querySelector<HTMLInputElement>('#quiz-name')!
     name.value = 'Alex'

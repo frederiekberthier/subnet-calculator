@@ -1,19 +1,18 @@
 // Toets: instellingen in de URL en de voortgang van de student (per browsertab).
-import { GENERATOR_VERSION } from '../lib/generators'
-import { parseCount } from '../lib/quiz'
+import { quizVersion } from '../lib/quiz'
 import { parseSeed, randomSeed } from '../lib/random'
 
 export interface QuizState {
   path: string
   seed: number
-  count: number
-  /** De link werd gemaakt met een andere generatorversie: de opgaves kunnen verschillen van wat gedeeld werd. */
+  /** De link werd gemaakt met een andere versie (generators of toets): de opgaves kunnen verschillen van wat gedeeld werd. */
   outdated: boolean
 }
 
 /**
- * Leest seed, aantal en versie uit de hash (#/toets?seed=..&aantal=..&v=..) en zet ontbrekende of
- * ongeldige waarden terug in de URL, zodat een gedeelde link overal dezelfde toets geeft.
+ * Leest seed en versie uit de hash (#/toets?seed=..&v=..) en zet ontbrekende of ongeldige waarden terug in
+ * de URL, zodat een gedeelde link overal dezelfde toets geeft. Een aantal (versie 1: aantal=..) wordt
+ * verwijderd: een toets heeft altijd 3 opgaves.
  * Anders dan readState wordt er geen niveau gelezen of onthouden: de toets is altijd Expert.
  */
 export function readQuizState(path: string): QuizState {
@@ -24,16 +23,15 @@ export function readQuizState(path: string): QuizState {
     seed = randomSeed()
     params.set('seed', String(seed))
   }
-  const count = parseCount(params.get('aantal'))
-  params.set('aantal', String(count))
+  params.delete('aantal')
   const version = params.get('v')
-  const outdated = version !== null && version !== String(GENERATOR_VERSION)
-  params.set('v', String(GENERATOR_VERSION))
+  const outdated = version !== null && version !== quizVersion()
+  params.set('v', quizVersion())
   if (params.toString() !== before) {
     // replaceState triggert geen hashchange, dus geen dubbele render.
     history.replaceState(null, '', `#${path}?${params}`)
   }
-  return { path, seed, count, outdated }
+  return { path, seed, outdated }
 }
 
 export interface QuizProgress {
@@ -52,9 +50,9 @@ export interface QuizProgress {
 
 export const emptyProgress = (): QuizProgress => ({ name: '', date: '', ip: null, started: false, current: 0, submitted: false, answers: {} })
 
-/** Eén toets = één sleutel: een andere seed, een ander aantal of een andere versie geeft een lege toets. */
+/** Eén toets = één sleutel: een andere seed of een andere versie geeft een lege toets. */
 export function progressKey(state: QuizState): string {
-  return `subnetting.toets.${state.seed}.${state.count}.v${GENERATOR_VERSION}`
+  return `subnetting.toets.${state.seed}.v${quizVersion()}`
 }
 
 // Ook zonder sessionStorage (privévenster, opslag geblokkeerd) blijft de toets werken zolang de pagina open is.

@@ -3,9 +3,9 @@
 // (router.rerender) hetzelfde scherm geven: startscherm, opgaves of resultaat.
 import { getLang, t } from '../i18n'
 import { fetchClientIp } from '../lib/client-ip'
-import { GENERATOR_VERSION, type SubnetExercise } from '../lib/generators'
+import type { SubnetExercise } from '../lib/generators'
 import { escapeHtml } from '../lib/html'
-import { generateQuiz, percentage, scoreOf, type Score } from '../lib/quiz'
+import { generateQuiz, percentage, QUIZ_COUNT, quizVersion, scoreOf, type Score } from '../lib/quiz'
 import { randomSeed } from '../lib/random'
 import type { Page } from '../router'
 import { outdatedNoticeHtml } from '../ui/exercise'
@@ -53,13 +53,13 @@ const locale = () => (getLang() === 'nl' ? 'nl-BE' : 'en-GB')
 export function quizLink(state: QuizState): string {
   const url = new URL(location.href)
   url.searchParams.delete('lang')
-  url.hash = `#${state.path}?seed=${state.seed}&aantal=${state.count}&v=${GENERATOR_VERSION}`
+  url.hash = `#${state.path}?seed=${state.seed}&v=${quizVersion()}`
   return url.toString()
 }
 
 export const quizPage: Page = (root) => {
   const state = readQuizState(QUIZ_PATH)
-  const exercises = generateQuiz(state.seed, state.count)
+  const exercises = generateQuiz(state.seed)
   const progress = loadProgress(state)
   if (progress.submitted) resultScreen(root, state, exercises, progress)
   else if (progress.started) quizScreen(root, state, exercises, progress)
@@ -75,7 +75,7 @@ function startScreen(root: HTMLElement, state: QuizState, progress: QuizProgress
   root.innerHTML = `
     <h1>${q.title}</h1>
     <p class="subtitle">${q.subtitle}</p>
-    <p class="lead">${q.lead(state.count)}</p>
+    <p class="lead">${q.lead(QUIZ_COUNT)}</p>
     ${outdatedNoticeHtml(state)}
 
     <form class="panel quiz-start" novalidate>
@@ -342,6 +342,6 @@ function resultScreen(root: HTMLElement, state: QuizState, exercises: SubnetExer
     }
   })
   root.querySelector('[data-action="new-quiz"]')!.addEventListener('click', () => {
-    location.hash = `#${QUIZ_PATH}?seed=${randomSeed()}&aantal=${state.count}`
+    location.hash = `#${QUIZ_PATH}?seed=${randomSeed()}`
   })
 }

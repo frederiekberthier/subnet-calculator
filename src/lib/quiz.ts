@@ -1,31 +1,42 @@
 // Toets: een reeks subnetopgaves op niveau Expert, volledig bepaald door de toetsseed.
 import type { FieldResult } from './check'
-import { generateSubnet, type Level, type SubnetExercise } from './generators'
+import { GENERATOR_VERSION, generateSubnet, type Level, type SubnetExercise } from './generators'
 import { createRng } from './random'
 
 export const QUIZ_LEVEL: Level = 3
-export const DEFAULT_COUNT = 5
-export const MAX_COUNT = 10
+/** Een toets heeft altijd 3 opgaves. */
+export const QUIZ_COUNT = 3
+/**
+ * Samenstelling van de toets. Omhoog als die wijzigt (versie 1: 5 opgaves met 4 subnetten; versie 2: 3 opgaves
+ * met 2 subnetten), zodat een oudere toetslink een melding toont in plaats van stilzwijgend andere opgaves.
+ */
+export const QUIZ_VERSION = 2
 
-/** Aantal opgaves uit de link: 1 tot 10, anders de standaard (5). */
-export function parseCount(text: string | null | undefined): number {
-  if (!text || !/^\d{1,2}$/.test(text.trim())) return DEFAULT_COUNT
-  const n = Number(text.trim())
-  return n >= 1 && n <= MAX_COUNT ? n : DEFAULT_COUNT
+/** Versie in de toetslink (v=...): generatorversie en toetsversie, bv. "3.2". */
+export function quizVersion(): string {
+  return `${GENERATOR_VERSION}.${QUIZ_VERSION}`
 }
 
 /**
- * Seed per opgave, afgeleid van de toetsseed. Opgave k hangt niet af van het aantal: de eerste 5 opgaves
- * van een toets met 10 opgaves zijn dezelfde als die van een toets met 5. De opgaveseed is bewust niet
- * de toetsseed zelf, zodat de toetslink niet rechtstreeks de opgave van de oefening Subnetten geeft.
+ * Seed per opgave, afgeleid van de toetsseed. De opgaveseed is bewust niet de toetsseed zelf, zodat de
+ * toetslink niet rechtstreeks de opgave van de oefening Subnetten geeft.
  */
-export function quizSeeds(seed: number, count: number): number[] {
+export function quizSeeds(seed: number, count = QUIZ_COUNT): number[] {
   const rng = createRng(seed)
   return Array.from({ length: count }, () => rng.int(1, 0xffffffff))
 }
 
-export function generateQuiz(seed: number, count: number): SubnetExercise[] {
-  return quizSeeds(seed, count).map((s) => generateSubnet(createRng(s), QUIZ_LEVEL))
+/**
+ * De opgaves van een toets. Anders dan in de oefening Subnetten schrijft de student per opgave maar 2 subnetten
+ * uit: altijd subnet 1 en één willekeurig ander (subnet 2 tot het laatste), gekozen met dezelfde rng zodat de
+ * toetslink ook de gevraagde subnetten vastlegt. Op Expert zijn er altijd minstens 2 subnetten.
+ */
+export function generateQuiz(seed: number): SubnetExercise[] {
+  return quizSeeds(seed).map((s) => {
+    const rng = createRng(s)
+    const ex = generateSubnet(rng, QUIZ_LEVEL)
+    return { ...ex, askIndices: [0, rng.int(1, ex.plan.subnetCount - 1)] }
+  })
 }
 
 export interface Score {

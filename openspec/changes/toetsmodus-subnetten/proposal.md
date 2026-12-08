@@ -6,13 +6,14 @@ De site is nu een oefenplatform: na elke opgave kan de student meteen controlere
 
 ## What Changes
 
-- Nieuwe pagina **Toets** (route `#/toets`) met een toets van meerdere opgaves van oefening 3 (Subnetten), altijd op niveau **Expert**.
-- Startscherm met uitleg, een verplicht naamveld, weergave van datum en IP-adres van de computerclient en een knop om de toets te starten.
+- Nieuwe pagina **Toets** (route `#/toets`) met een toets van **3 opgaves** van oefening 3 (Subnetten), altijd op niveau **Expert**.
+- Per toetsopgave schrijft de student **2 subnetten** uit: altijd subnet 1 en één willekeurig ander subnet (bepaald door de seed). De oefening Subnetten zelf blijft 4 subnetten vragen.
+- Startscherm met uitleg, een verplicht naamveld, weergave van datum en IP-adres van de computerclient en een knop om de toets te starten. De site is bereikbaar via IPv4 en IPv6; een student met IPv6 ziet dus zijn IPv6-adres. Eerst het IPv4-adres opvragen zou een extra hostnaam met enkel een IPv4-record vereisen; daar is bewust niet voor gekozen (geen DNS-wijziging).
 - Tijdens de toets: één opgave per scherm, voortgang ("Opgave 2 van 5"), navigeren tussen opgaves met Vorige/Volgende; **geen** Controleer, geen Toon oplossing, geen Nieuwe oefening en geen niveaukeuze.
 - Indienen met bevestiging (met waarschuwing als er nog lege velden zijn); daarna zijn de antwoorden niet meer aan te passen.
 - Resultaatpagina: score **per veld** (bv. 37/45 en percentage), score per opgave, en per opgave de volledige uitwerking met "jij: …" naast foute antwoorden (zelfde oplossing als in oefening 3).
 - Resultaat **afdrukbaar** (afdrukopmaak, ook als PDF) en **te kopiëren** als tekst (naam, datum, toetslink, score per opgave) om in te dienen. Zorg dat op het resultaat de naam van de student, de datum, het IP-adres en de andere items hierboven weergegeven te zien zijn in een passende layout.
-- Toetslink met `seed` (en `aantal`, `v`): dezelfde link geeft voor iedereen dezelfde toets, zodat de docent een toets klassikaal kan bespreken of iedereen dezelfde toets kan geven.
+- Toetslink met `seed` en `v` (geen `aantal` meer): dezelfde link geeft voor iedereen dezelfde toets, zodat de docent een toets klassikaal kan bespreken of iedereen dezelfde toets kan geven.
 - Antwoorden blijven bewaard bij herladen of taalwissel binnen hetzelfde tabblad.
 - Menu-item en kaart op de startpagina voor de toets; alle teksten in het Nederlands en het Engels.
 - Interne herstructurering: het formulier, de controle en de oplossing van oefening 3 worden herbruikbaar gemaakt zodat oefening en toets exact dezelfde velden en regels gebruiken. Het gedrag van oefening 3 blijft ongewijzigd.
