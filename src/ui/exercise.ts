@@ -90,7 +90,7 @@ export function goToNew(state: ExerciseState, changes: Record<string, string> = 
 }
 
 /** Melding als een gedeelde link met een oudere versie van de site gemaakt werd. */
-export function outdatedNoticeHtml(state: ExerciseState): string {
+export function outdatedNoticeHtml(state: Pick<ExerciseState, 'outdated'>): string {
   return state.outdated
     ? `<p class="notice" role="status">${t().common.outdated}</p>`
     : ''
