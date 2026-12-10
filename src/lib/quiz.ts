@@ -49,6 +49,14 @@ export function scoreOf(results: FieldResult[]): Score {
   return { correct: results.filter((r) => r.status === 'ok').length, total: results.length }
 }
 
+/** Duur van start tot indienen in minuten en seconden (naar beneden afgerond op seconden), of null als een tijdstip ontbreekt. */
+export function durationParts(startIso: string, endIso: string): { min: number; sec: number } | null {
+  const ms = Date.parse(endIso) - Date.parse(startIso)
+  if (Number.isNaN(ms)) return null
+  const total = Math.max(0, Math.floor(ms / 1000))
+  return { min: Math.floor(total / 60), sec: total % 60 }
+}
+
 export function percentage({ correct, total }: Score): number {
   return total === 0 ? 0 : Math.round((correct / total) * 100)
 }

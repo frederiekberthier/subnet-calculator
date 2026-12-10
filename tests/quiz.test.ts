@@ -3,7 +3,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { generateSubnet } from '../src/lib/generators'
 import { generateQuiz, percentage, QUIZ_COUNT, quizSeeds, quizVersion, scoreOf } from '../src/lib/quiz'
 import { createRng } from '../src/lib/random'
-import { clearProgressMemory, emptyProgress, loadProgress, progressKey, readQuizState, saveProgress } from '../src/ui/quiz-state'
+import {
+  ATTEMPT_PREFIX,
+  attemptKey,
+  clearCurrentAttemptId,
+  clearProgressMemory,
+  currentAttemptId,
+  ensureAttempt,
+  loadAttempt,
+  newAttempt,
+  purgeOldAttempts,
+  readQuizState,
+  saveAttempt,
+} from '../src/ui/quiz-state'
 
 const query = () => new URLSearchParams(location.hash.split('?')[1])
 const manyQuizzes = (n: number) => Array.from({ length: n }, (_, i) => generateQuiz(i + 1)).flat()
@@ -76,32 +88,47 @@ describe('toets: instellingen in de URL', () => {
     location.hash = ''
   })
 
-  it('zonder parameters: seed en toetsversie 3.3 in de URL, geen aantal', () => {
+  it('zonder seed: toetsmodus, de URL blijft #/toets zonder seed of versie', () => {
     location.hash = '#/toets'
-    const state = readQuizState('/toets')
+    expect(readQuizState('/toets')).toEqual({ mode: 'quiz', path: '/toets' })
     expect(quizVersion()).toBe('3.3')
-    expect(query().get('seed')).toBe(String(state.seed))
+    expect(location.hash).toBe('#/toets')
+  })
+
+  it('een ongeldige seed wordt uit de URL gehaald: toetsmodus', () => {
+    location.hash = '#/toets?seed=abc&v=3.3&aantal=5'
+    expect(readQuizState('/toets').mode).toBe('quiz')
+    expect(location.hash).toBe('#/toets')
+  })
+
+  it('met seed: nakijkmodus, zonder melding bij de huidige versie', () => {
+    location.hash = '#/toets?seed=12345&v=3.3'
+    expect(readQuizState('/toets')).toEqual({ mode: 'review', path: '/toets', seed: 12345, outdated: false })
+    expect(location.hash).toBe('#/toets?seed=12345&v=3.3')
+  })
+
+  it('met seed zonder versie: de versie wordt aangevuld', () => {
+    location.hash = '#/toets?seed=3'
+    expect(readQuizState('/toets')).toMatchObject({ mode: 'review', seed: 3, outdated: false })
     expect(query().get('v')).toBe('3.3')
-    expect(query().has('aantal')).toBe(false)
-    expect(state.outdated).toBe(false)
   })
 
   it('een aantal in de link wordt genegeerd en verwijderd', () => {
     location.hash = '#/toets?seed=3&aantal=10&v=3.3'
-    expect(readQuizState('/toets').outdated).toBe(false)
+    expect(readQuizState('/toets')).toMatchObject({ mode: 'review', outdated: false })
     expect(query().has('aantal')).toBe(false)
     expect(query().get('seed')).toBe('3')
   })
 
   it('een link van versie 1 van de toets (v=3) wordt gemeld', () => {
     location.hash = '#/toets?seed=12345&aantal=5&v=3'
-    expect(readQuizState('/toets').outdated).toBe(true)
-    expect(query().get('v')).toBe('3.3')
+    expect(readQuizState('/toets')).toMatchObject({ mode: 'review', outdated: true })
+    expect(location.hash).toBe('#/toets?seed=12345&v=3.3')
   })
 
   it('een link van versie 2 van de toets (3 opgaves, v=3.2) wordt gemeld', () => {
     location.hash = '#/toets?seed=12345&v=3.2'
-    expect(readQuizState('/toets').outdated).toBe(true)
+    expect(readQuizState('/toets')).toMatchObject({ mode: 'review', outdated: true })
     expect(query().get('v')).toBe('3.3')
   })
 
@@ -114,33 +141,72 @@ describe('toets: instellingen in de URL', () => {
   })
 })
 
-describe('toets: voortgang per tabblad', () => {
-  const state = { path: '/toets', seed: 5, outdated: false }
-
+describe('toets: pogingen', () => {
   beforeEach(() => {
     sessionStorage.clear()
+    localStorage.clear()
     clearProgressMemory()
   })
-  afterEach(() => vi.restoreAllMocks())
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.useRealTimers()
+  })
 
-  it('opslaan en teruglezen', () => {
-    const p = { ...emptyProgress(), name: 'An', ip: '1.2.3.4', started: true, answers: { 'q1-borrowed': '3' } }
-    saveProgress(state, p)
-    expect(sessionStorage.getItem(progressKey(state))).not.toBeNull()
+  it('een nieuwe poging heeft een eigen id en seed en is nog niet gestart', () => {
+    const a = newAttempt()
+    const b = newAttempt()
+    expect(a.id).not.toBe(b.id)
+    expect(a.seed).not.toBe(b.seed)
+    expect(a).toMatchObject({ version: '3.3', name: '', ip: null, started: false, submitted: false, startedAt: '', submittedAt: '', answers: {} })
+  })
+
+  it('opslaan in localStorage en teruglezen', () => {
+    const p = { ...newAttempt(), name: 'An', ip: '1.2.3.4', started: true, answers: { 'q1-borrowed': '3' } }
+    saveAttempt(p)
+    expect(localStorage.getItem(attemptKey(p.id))).not.toBeNull()
     clearProgressMemory()
-    expect(loadProgress(state)).toEqual(p)
+    expect(loadAttempt(p.id)).toEqual(p)
+    expect(loadAttempt('bestaat-niet')).toBeNull()
   })
 
-  it('een andere seed geeft een lege toets; de sleutel bevat de toetsversie', () => {
-    saveProgress(state, { ...emptyProgress(), started: true })
-    expect(loadProgress({ ...state, seed: 6 })).toEqual(emptyProgress())
-    expect(progressKey(state)).toBe('subnetting.toets.5.v3.3')
+  it('ensureAttempt: één poging per tabblad; een nieuw tabblad krijgt een andere poging en seed', () => {
+    const first = ensureAttempt()
+    expect(currentAttemptId()).toBe(first.id)
+    expect(ensureAttempt()).toEqual(first)
+    // Nieuw tabblad: andere sessionStorage, zelfde localStorage.
+    sessionStorage.clear()
+    clearProgressMemory()
+    const second = ensureAttempt()
+    expect(second.id).not.toBe(first.id)
+    expect(second.seed).not.toBe(first.seed)
+    expect(loadAttempt(first.id)).toEqual(first)
   })
 
-  it('bewaarde antwoorden van oudere versies van de toets worden niet geladen', () => {
-    sessionStorage.setItem('subnetting.toets.5.5.v3', JSON.stringify({ ...emptyProgress(), started: true }))
-    sessionStorage.setItem('subnetting.toets.5.v3.2', JSON.stringify({ ...emptyProgress(), started: true }))
-    expect(loadProgress(state)).toEqual(emptyProgress())
+  it('clearCurrentAttemptId: het tabblad begint een nieuwe poging', () => {
+    const first = ensureAttempt()
+    clearCurrentAttemptId()
+    expect(currentAttemptId()).toBeNull()
+    expect(ensureAttempt().id).not.toBe(first.id)
+  })
+
+  it('pogingen ouder dan 24 uur en toetsen van vóór deze versie worden gewist', () => {
+    const now = Date.parse('2026-12-10T12:00:00Z')
+    const old = { ...newAttempt(new Date(now - 25 * 3600_000)), name: 'Oud' }
+    const recent = { ...newAttempt(new Date(now - 3600_000)), name: 'Recent' }
+    saveAttempt(old)
+    saveAttempt(recent)
+    localStorage.setItem(`${ATTEMPT_PREFIX}kapot`, '{')
+    localStorage.setItem('subnetting.taal', 'en')
+    sessionStorage.setItem('subnetting.toets.5.v3.3', '{}')
+    sessionStorage.setItem('subnetting.niveau', '2')
+    purgeOldAttempts(now)
+    expect(localStorage.getItem(attemptKey(old.id))).toBeNull()
+    expect(localStorage.getItem(`${ATTEMPT_PREFIX}kapot`)).toBeNull()
+    expect(loadAttempt(old.id)).toBeNull()
+    expect(loadAttempt(recent.id)?.name).toBe('Recent')
+    expect(localStorage.getItem('subnetting.taal')).toBe('en')
+    expect(sessionStorage.getItem('subnetting.toets.5.v3.3')).toBeNull()
+    expect(sessionStorage.getItem('subnetting.niveau')).toBe('2')
   })
 
   it('werkt zonder opslag zolang de pagina open is', () => {
@@ -150,7 +216,8 @@ describe('toets: voortgang per tabblad', () => {
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new Error('geblokkeerd')
     })
-    saveProgress(state, { ...emptyProgress(), name: 'Bo', started: true })
-    expect(loadProgress(state).name).toBe('Bo')
+    const a = ensureAttempt()
+    saveAttempt({ ...a, name: 'Bo', started: true })
+    expect(ensureAttempt()).toMatchObject({ id: a.id, name: 'Bo', started: true })
   })
 })

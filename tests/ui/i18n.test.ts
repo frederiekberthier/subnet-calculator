@@ -73,7 +73,7 @@ describe('Engelse versie: geen Nederlandse tekst meer', () => {
   it('toets: startscherm, opgave, bevestiging en resultaat met uitwerking', () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, text: async () => '' }) as Response))
     setLang('en')
-    const root = render(quizPage, '#/toets?seed=3')
+    const root = render(quizPage, '#/toets')
     const screens: string[] = [root.textContent!]
     const name = root.querySelector<HTMLInputElement>('#quiz-name')!
     name.value = 'Alex'
@@ -94,6 +94,14 @@ describe('Engelse versie: geen Nederlandse tekst meer', () => {
     const attrs = [...root.querySelectorAll('[aria-label], [title]')].map((el) => `${el.getAttribute('aria-label') ?? ''} ${el.getAttribute('title') ?? ''}`)
     for (const value of attrs) expect(value.match(DUTCH)?.[0], value).toBeUndefined()
     vi.unstubAllGlobals()
+  })
+
+  it('toets: nakijkmodus', () => {
+    setLang('en')
+    const root = render(quizPage, '#/toets?seed=3&v=3.2')
+    root.querySelectorAll('details').forEach((d) => d.setAttribute('open', ''))
+    const text = root.textContent!.replace(/\s+/g, ' ')
+    expect(text.match(DUTCH)?.[0], text.slice(0, 300)).toBeUndefined()
   })
 
   it('ook de attributen (aria-label, title) zijn vertaald', () => {

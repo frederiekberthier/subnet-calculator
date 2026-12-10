@@ -98,24 +98,27 @@ Elke oefening heeft drie niveaus: **Basis**, **Gevorderd** en **Expert**.
 ## Toets
 Op `#/toets` legt een student een toets af: altijd **1 opgave Subnetten** (oefening 3), op niveau **Expert**, met dezelfde velden en controleregels als de oefening.
 
-- **2 subnetten**: anders dan in de oefening (4 subnetten) schrijft de student in de toets maar 2 subnetten uit: altijd **subnet 1** en één **willekeurig ander** subnet (subnet 2 tot het laatste). Welk subnet dat is, ligt vast in de toetslink (seed), dus iedereen met dezelfde link krijgt dezelfde subnetten. De toets heeft zo 13 velden.
+- **2 subnetten**: anders dan in de oefening (4 subnetten) schrijft de student in de toets maar 2 subnetten uit: altijd **subnet 1** en één **willekeurig ander** subnet (subnet 2 tot het laatste). Welk subnet dat is, ligt vast in de seed van de toets, net als de opgave. De toets heeft zo 13 velden.
 
+- **Verborgen seed**: elke toets krijgt een eigen, willekeurige seed die **niet in de URL** staat (de adresbalk blijft `#/toets`) en nergens getoond wordt tot de toets ingediend is. Zo kan een student niet dezelfde toets in een tweede tabblad leeg indienen om de uitwerking over te nemen, en niet thuis een zelfgekozen seed oefenen. Zie [Nakijklink](#nakijklink) en [Geen examen](#geen-examen).
 - **Startscherm**: uitleg, een **verplichte naam**, de datum en het IP-adres (zie hieronder). "Start toets" werkt pas als er een naam ingevuld is.
 - **Tijdens de toets**: de opgave met onder de velden de knop "Toets indienen". Er is **geen** Controleer, Toon oplossing, Nieuwe oefening of niveaukeuze, en geen enkel veld wordt gemarkeerd. Enter springt zoals in de oefeningen door de velden; in het laatste veld vraagt Enter om de toets in te dienen.
 - **Indienen** ("Toets indienen"): een bevestiging meldt hoeveel velden nog leeg zijn; daarna zijn de antwoorden niet meer aan te passen.
 - **Score per veld**: elk juist veld telt voor één punt, een leeg of fout veld voor nul. Een adres of masker in 4 vakjes telt als **één** veld (één fout vakje = het hele adres fout), net als in het overzicht van de oefening. Het resultaat toont de totaalscore (bv. 11/13, 85 %).
-- **Resultaat**: naam, datum en tijd, IP-adres, toetslink en de totaalscore, plus de volledige uitwerking (openklappen) met "jij: …" naast elk fout antwoord.
+- **Resultaat**: naam, datum, het tijdstip van starten en van indienen, de **duur** (bv. "14 min 5 s"), het IP-adres, de nakijklink en de totaalscore, plus de volledige uitwerking (openklappen) met "jij: …" naast elk fout antwoord. Een toets die in een halve minuut volledig juist is, valt zo op.
   - **Afdrukken** (ook als PDF): de gegevens en de score, plus de **ingevulde opgave**: de opgave en alle velden zoals de student ze invulde, in de layout van het toetsscherm. Naast elk veld staat ✓, of ✗ met het juiste antwoord ("✗ juist: 255.255.248.0"), in tekst zodat het ook in zwart-wit leesbaar is. Het geheel past op één A4 en bevat geen menu, voettekst, knoppen of uitwerking. Dit blad is enkel zichtbaar bij het afdrukken, niet op het scherm.
   - **Kopieer resultaat**: dezelfde gegevens als tekst op het klembord, bv. om in te dienen op het leerplatform. Lukt kopiëren niet, dan verschijnt de tekst in een tekstvak om zelf te kopiëren.
-  - **Nieuwe toets**: een andere toets (nieuwe seed).
-- **Bewaard per tabblad**: naam, antwoorden en het resultaat blijven bewaard bij herladen of een taalwissel, maar enkel in hetzelfde browsertabblad (`sessionStorage`). Een nieuw tabblad of venster begint een lege toets.
+  - **Nieuwe toets**: het startscherm van een andere toets (nieuwe, verborgen seed), met de naam al ingevuld. De ingediende toets blijft bewaard.
+- **Bewaard per tabblad**: naam, antwoorden, tijden en het resultaat blijven bewaard bij herladen of een taalwissel. De toets zelf staat in `localStorage`; het tabblad onthoudt in `sessionStorage` welke toets van hem is. Een nieuw tabblad of venster begint dus een **andere** toets.
+- **Eén poging, ook over tabbladen heen**: een gedupliceerd tabblad neemt die verwijzing mee en werkt dus met **dezelfde** toets. Is ze in één tabblad ingediend, dan tonen de andere tabbladen het resultaat en bewaren ze niets meer: leeg indienen in een kopie om de uitwerking te zien, verandert niets aan het origineel behalve dat ook dat ingediend is.
+- **Opgeruimd na 24 uur**: toetsen ouder dan 24 uur worden uit `localStorage` gewist, zodat naam en IP-adres niet blijven staan op een gedeelde pc.
 
-### Toetslink
-Bv. `https://www.graduaatiot.be/subnetting/#/toets?seed=12345&v=3.3`:
-- `seed` – bepaalt de opgave en de gevraagde subnetten: dezelfde link geeft iedereen exact dezelfde toets. Zo kan de docent een toets klassikaal bespreken of iedereen dezelfde toets geven. Zonder `seed` kiest de site er zelf een.
+### Nakijklink
+Op het resultaat staat de nakijklink, bv. `https://www.graduaatiot.be/subnetting/#/toets?seed=12345&v=3.3`. Een link met `seed` **start geen toets**: hij opent de **nakijkmodus**, met de opgave en de volledige uitwerking (stappen, binaire uitwerking, tabel met alle subnetten), zonder invulvelden, en met de melding dat je er geen toets mee kunt afleggen. Zo kan de docent een afdruk nakijken of een opgave klassikaal bespreken. Ook de toetslinks op afdrukken van vóór deze versie openen zo, met dezelfde opgave als toen. Iedereen dezelfde toets laten afleggen via één link kan niet meer.
+- `seed` – bepaalt de opgave en de gevraagde subnetten: dezelfde link toont iedereen dezelfde uitwerking.
 - `v` – versie van de toets: `<generatorversie>.<toetsversie>`, nu `3.3`. De generatorversie (`GENERATOR_VERSION` in `src/lib/generators.ts`) is dezelfde als bij [Opgave delen](#opgave-delen); de toetsversie (`QUIZ_VERSION` in `src/lib/quiz.ts`) gaat omhoog als de samenstelling van de toets verandert. Een link met een andere `v` toont een melding dat de opgaves kunnen verschillen.
 
-Links van eerdere versies van de toets tonen daarom die melding: de eerste versie (`…&aantal=5&v=3`, 5 opgaves met 4 subnetten) en de tweede (`…&v=3.2`, 3 opgaves met 2 subnetten). `aantal` wordt genegeerd en uit de link gehaald.
+Links van eerdere versies van de toets tonen in de nakijkmodus daarom die melding: de eerste versie (`…&aantal=5&v=3`, 5 opgaves met 4 subnetten) en de tweede (`…&v=3.2`, 3 opgaves met 2 subnetten). `aantal` wordt genegeerd en uit de link gehaald.
 
 De opgaveseed wordt afgeleid van de toetsseed, dus `#/subnetten?seed=12345` geeft niet de toetsopgave.
 
@@ -128,6 +131,12 @@ De browser kent zijn eigen IP-adres niet. Daarom vraagt de toets het op bij `ip.
 
 ### Geen examen
 De toets is **formatief** en niet fraudebestendig: de site is volledig statisch, alle antwoorden worden in de browser berekend (dus zijn ze af te leiden uit de code en de seed), en niets wordt centraal bewaard. Gebruik hem als zelftest of oefentoets, niet als examen.
+
+De verborgen seed en de bescherming over tabbladen heen sluiten de eenvoudige trucs uit (tweede tabblad, gedupliceerd tabblad, zelfgekozen seed). Wat blijft:
+- **Ontwikkelaarstools**: de seed staat in `localStorage`; wie hem daar uitleest, kan via de nakijklink de uitwerking openen.
+- **Privévenster of andere browser**: dat geeft een **andere** opgave, dus de uitwerking helpt niet voor de lopende toets. Wel kan een student zo meerdere toetsen maken en de beste afdruk indienen. Laat de toets daarom klassikaal afleggen en meteen indienen; de tijden en de duur op de afdruk helpen bij het nakijken.
+- **Opslag geblokkeerd** (bv. sommige privévensters): de toets werkt zolang de pagina open is, maar zonder bescherming tussen tabbladen.
+- **Afkijken** bij een medestudent of een nagemaakte afdruk houdt de site niet tegen.
 
 ## Didactische regels
 De regels zitten in de rekenkern en worden door tests bewaakt.
@@ -214,7 +223,7 @@ De build gebruikt relatieve paden (`base: './'` in `vite.config.ts`) en hash-rou
 - `src/exercises/` – de vier oefenpagina's: `binary.ts` (omrekenen), `analyze.ts` (adresanalyse), `subnet.ts` (subnetten), `ipv6.ts` (IPv6 inkorten), en de toets `quiz.ts`
   - `subnet-task.ts` – één subnetopgave (velden, controle, uitwerking), gedeeld door de oefening Subnetten en de toets
 - `src/pages/home.ts` – startpagina en "pagina niet gevonden"; `src/router.ts` – hash-routing en paginatitels; `src/main.ts` – opstart en taalknoppen
-- `src/ui/` – gedeelde onderdelen: toetslink en voortgang van de toets (`quiz-state.ts`), invoervakjes (`octets.ts`), navigatie tussen velden (`navigation.ts`), feedback en instellingen (`exercise.ts`), overzicht met "jij: …" (`overview.ts`), keuzeknoppen (`choice.ts`), binaire weergaves (`bitstrip.ts`, `andtable.ts`)
+- `src/ui/` – gedeelde onderdelen: nakijklink en pogingen van de toets (`quiz-state.ts`), invoervakjes (`octets.ts`), navigatie tussen velden (`navigation.ts`), feedback en instellingen (`exercise.ts`), overzicht met "jij: …" (`overview.ts`), keuzeknoppen (`choice.ts`), binaire weergaves (`bitstrip.ts`, `andtable.ts`)
 - `src/i18n/` – teksten in het Nederlands en het Engels, en de taalkeuze
 - `public/ip.php` – IP-adres voor de toets (zie [IP-adres](#ip-adres-ipphp))
 - `tests/` – Vitest-tests per onderdeel; `tests/ui/` draait in happy-dom
