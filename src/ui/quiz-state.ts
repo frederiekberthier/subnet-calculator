@@ -12,7 +12,7 @@ export interface QuizState {
 /**
  * Leest seed en versie uit de hash (#/toets?seed=..&v=..) en zet ontbrekende of ongeldige waarden terug in
  * de URL, zodat een gedeelde link overal dezelfde toets geeft. Een aantal (versie 1: aantal=..) wordt
- * verwijderd: een toets heeft altijd 3 opgaves.
+ * verwijderd: een toets heeft altijd 1 opgave.
  * Anders dan readState wordt er geen niveau gelezen of onthouden: de toets is altijd Expert.
  */
 export function readQuizState(path: string): QuizState {
@@ -41,14 +41,12 @@ export interface QuizProgress {
   /** IP-adres zoals de server het zag, of null als het onbekend is. */
   ip: string | null
   started: boolean
-  /** Index (vanaf 0) van de opgave op het scherm. */
-  current: number
   submitted: boolean
   /** Ingevulde waarden per invoervak (sleutel: id, of veldnaam:index voor adresvakjes). */
   answers: Record<string, string>
 }
 
-export const emptyProgress = (): QuizProgress => ({ name: '', date: '', ip: null, started: false, current: 0, submitted: false, answers: {} })
+export const emptyProgress = (): QuizProgress => ({ name: '', date: '', ip: null, started: false, submitted: false, answers: {} })
 
 /** Eén toets = één sleutel: een andere seed of een andere versie geeft een lege toets. */
 export function progressKey(state: QuizState): string {

@@ -70,7 +70,7 @@ describe('Engelse versie: geen Nederlandse tekst meer', () => {
     })
   }
 
-  it('toets: startscherm, opgaves, bevestiging en resultaat met uitwerking', () => {
+  it('toets: startscherm, opgave, bevestiging en resultaat met uitwerking', () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, text: async () => '' }) as Response))
     setLang('en')
     const root = render(quizPage, '#/toets?seed=3')
@@ -79,11 +79,13 @@ describe('Engelse versie: geen Nederlandse tekst meer', () => {
     name.value = 'Alex'
     name.dispatchEvent(new Event('input'))
     root.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }))
-    root.querySelector<HTMLElement>('[data-action="submit-quiz"]')!.click()
-    // Ook de verborgen opgave en de dialoog: alle tekst van het scherm.
+    root.querySelector<HTMLElement>('.quiz-task button[type="submit"]')!.click()
+    // Ook de dialoog: alle tekst van het scherm.
     screens.push(root.textContent!)
     root.querySelector<HTMLElement>('[data-action="confirm"]')!.click()
     root.querySelectorAll('details').forEach((d) => d.setAttribute('open', ''))
+    // Inclusief het ingevulde blad voor de afdruk (staat in de pagina, enkel zichtbaar bij afdrukken).
+    expect(root.querySelector('.quiz-sheet')!.textContent).toContain('correct:')
     screens.push(root.textContent!)
     for (const screen of screens) {
       const text = screen.replace(/\s+/g, ' ')

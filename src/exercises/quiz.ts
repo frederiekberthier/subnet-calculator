@@ -1,6 +1,6 @@
-// Toets (#/toets): een reeks subnetopgaves op niveau Expert, zonder feedback tot de toets ingediend is.
+// Toets (#/toets): één subnetopgave op niveau Expert, zonder feedback tot de toets ingediend is.
 // De pagina wordt altijd volledig opgebouwd uit de voortgang (quiz-state), zodat herladen en een taalwissel
-// (router.rerender) hetzelfde scherm geven: startscherm, opgaves of resultaat.
+// (router.rerender) hetzelfde scherm geven: startscherm, opgave of resultaat.
 import { getLang, t } from '../i18n'
 import { fetchClientIp } from '../lib/client-ip'
 import type { SubnetExercise } from '../lib/generators'
@@ -11,11 +11,11 @@ import type { Page } from '../router'
 import { outdatedNoticeHtml } from '../ui/exercise'
 import type { Answer } from '../ui/overview'
 import { loadProgress, readQuizState, saveProgress, type QuizProgress, type QuizState } from '../ui/quiz-state'
-import { evaluateSubnetTask, firstSubnetInput, subnetAssignmentHtml, subnetFieldsHtml, subnetSolutionHtml, wireSubnetTask } from './subnet-task'
+import { evaluateSubnetTask, subnetAssignmentHtml, subnetFieldsHtml, subnetSolutionHtml, wireSubnetTask } from './subnet-task'
 
 export const QUIZ_PATH = '/toets'
 
-/** Voorvoegsel voor de id's van opgave i (q1-, q2-, ...), zodat alle opgaves samen op de pagina kunnen staan. */
+/** Voorvoegsel voor de id's van opgave i (q1-, ...). */
 const idPrefix = (i: number) => `q${i + 1}-`
 
 /** Sleutel per invoervak, zoals in de router: id, of veldnaam + index voor adresvakjes. */
@@ -118,7 +118,6 @@ function startScreen(root: HTMLElement, state: QuizState, progress: QuizProgress
       p.date = new Date().toISOString()
       p.ip = ipResult ?? null
       p.started = true
-      p.current = 0
     })
     if (ipResult === undefined) {
       void lookupIp().then((ip) => {
@@ -126,7 +125,7 @@ function startScreen(root: HTMLElement, state: QuizState, progress: QuizProgress
       })
     }
     quizPage(root)
-    const heading = root.querySelector<HTMLElement>('.quiz-task:not([hidden]) h2')
+    const heading = root.querySelector<HTMLElement>('.quiz-task h2')
     if (heading) {
       heading.tabIndex = -1
       heading.focus({ preventScroll: true })
@@ -136,35 +135,26 @@ function startScreen(root: HTMLElement, state: QuizState, progress: QuizProgress
 }
 
 // ---------------------------------------------------------------------------
-// Opgaves
+// Opgave
 
 function quizScreen(root: HTMLElement, state: QuizState, exercises: SubnetExercise[], progress: QuizProgress): void {
   const q = t().quiz
-  const n = exercises.length
-  const current = Math.min(Math.max(progress.current, 0), n - 1)
+  // De toets heeft één opgave; het gegevensmodel blijft een lijst (idPrefix(0), scoring en resultaat).
+  const ex = exercises[0]
   root.innerHTML = `
     <h1>${q.title}</h1>
     <p class="subtitle">${escapeHtml(progress.name)}</p>
     ${outdatedNoticeHtml(state)}
-    ${exercises
-      .map(
-        (ex, i) => `
-    <section class="quiz-task" data-task="${i}" aria-labelledby="quiz-task-${i}" ${i === current ? '' : 'hidden'}>
-      <div class="quiz-bar">
-        <h2 id="quiz-task-${i}" class="quiz-progress">${q.progress(i + 1, n)}</h2>
-        ${i < n - 1 ? `<button type="button" class="btn" data-action="submit-quiz">${q.submit}</button>` : ''}
-      </div>
+    <section class="quiz-task" aria-labelledby="quiz-task">
+      <h2 id="quiz-task" class="quiz-progress">${q.task}</h2>
       ${subnetAssignmentHtml(ex)}
       <form class="panel exercise" novalidate>
-        ${subnetFieldsHtml(ex, idPrefix(i))}
-        <div class="actions quiz-nav">
-          <button type="button" class="btn" data-action="previous" ${i === 0 ? 'disabled' : ''}>${q.previous}</button>
-          <button type="submit" class="btn btn-primary">${i === n - 1 ? q.submit : q.next}</button>
+        ${subnetFieldsHtml(ex, idPrefix(0))}
+        <div class="actions">
+          <button type="submit" class="btn btn-primary">${q.submit}</button>
         </div>
       </form>
-    </section>`,
-      )
-      .join('')}
+    </section>
 
     <dialog class="quiz-confirm" aria-labelledby="quiz-confirm-title" aria-describedby="quiz-confirm-empty">
       <h2 id="quiz-confirm-title">${q.confirmTitle}</h2>
@@ -176,9 +166,8 @@ function quizScreen(root: HTMLElement, state: QuizState, exercises: SubnetExerci
       </div>
     </dialog>`
 
-  const sections = [...root.querySelectorAll<HTMLElement>('.quiz-task')]
-  const forms = sections.map((s) => s.querySelector('form')!)
-  const inputs = () => forms.flatMap((f) => [...f.querySelectorAll<HTMLInputElement>('input')])
+  const form = root.querySelector<HTMLFormElement>('.quiz-task form')!
+  const inputs = () => [...form.querySelectorAll<HTMLInputElement>('input')]
   const dialog = root.querySelector<HTMLDialogElement>('dialog')!
 
   for (const input of inputs()) {
@@ -194,41 +183,20 @@ function quizScreen(root: HTMLElement, state: QuizState, exercises: SubnetExerci
         else p.answers[answerKey(input)] = input.value
       }
     })
-  for (const form of forms) {
-    form.addEventListener('input', snapshot)
-    form.addEventListener('paste', snapshot)
-    form.addEventListener('focusout', snapshot)
-  }
+  form.addEventListener('input', snapshot)
+  form.addEventListener('paste', snapshot)
+  form.addEventListener('focusout', snapshot)
 
-  const go = (i: number) => {
+  wireSubnetTask(form, idPrefix(0))
+  // Enter in het laatste veld of de knop "Toets indienen": nooit controleren, enkel om bevestiging vragen.
+  form.addEventListener('submit', (e) => {
+    e.preventDefault()
     snapshot()
-    updateProgress(state, (p) => (p.current = i))
-    sections.forEach((s, k) => (s.hidden = k !== i))
-    firstSubnetInput(forms[i], idPrefix(i)).focus({ preventScroll: true })
-    sections[i].scrollIntoView({ block: 'start' })
-  }
-
-  const openConfirm = () => {
-    snapshot()
-    const empty = exercises
-      .flatMap((ex, i) => evaluateSubnetTask(forms[i], ex, idPrefix(i), false))
-      .filter((a) => a.result.status === 'empty').length
+    const empty = evaluateSubnetTask(form, ex, idPrefix(0), false).filter((a) => a.result.status === 'empty').length
     dialog.querySelector('.quiz-confirm-empty')!.textContent = q.confirmEmpty(empty)
     dialog.showModal()
     dialog.querySelector<HTMLButtonElement>('[data-action="cancel"]')!.focus()
-  }
-
-  forms.forEach((form, i) => {
-    wireSubnetTask(form, idPrefix(i))
-    // Enter in het laatste veld of de knop Volgende: nooit controleren, enkel verder (of indienen op de laatste opgave).
-    form.addEventListener('submit', (e) => {
-      e.preventDefault()
-      if (i < n - 1) go(i + 1)
-      else openConfirm()
-    })
-    form.querySelector('[data-action="previous"]')!.addEventListener('click', () => go(i - 1))
   })
-  root.querySelectorAll('[data-action="submit-quiz"]').forEach((b) => b.addEventListener('click', openConfirm))
 
   dialog.querySelector('[data-action="cancel"]')!.addEventListener('click', () => dialog.close())
   dialog.querySelector('[data-action="confirm"]')!.addEventListener('click', () => {
@@ -252,6 +220,31 @@ function answersOf(ex: SubnetExercise, i: number, progress: QuizProgress): Answe
   form.innerHTML = subnetFieldsHtml(ex, idPrefix(i))
   form.querySelectorAll<HTMLInputElement>('input').forEach((input) => (input.value = progress.answers[answerKey(input)] ?? ''))
   return evaluateSubnetTask(form, ex, idPrefix(i), false)
+}
+
+/**
+ * Ingevuld blad voor de afdruk: de velden van het toetsscherm met de antwoorden van de student (alleen-lezen),
+ * gemarkeerd zoals bij Controleer, plus per veld een markering in tekst (✓, of ✗ met het juiste antwoord),
+ * omdat kleur en achtergrondiconen bij het afdrukken (zwart-wit) wegvallen.
+ */
+function fillSheet(sheet: HTMLElement, ex: SubnetExercise, i: number, progress: QuizProgress): void {
+  const q = t().quiz
+  const form = sheet.querySelector('form')!
+  form.querySelectorAll<HTMLInputElement>('input').forEach((input) => {
+    input.value = progress.answers[answerKey(input)] ?? ''
+    input.readOnly = true
+    input.tabIndex = -1
+  })
+  const answers = evaluateSubnetTask(form, ex, idPrefix(i), true)
+  // De waardeblokken staan in dezelfde volgorde als de antwoorden: geleende bits, masker, prefix, ..., per subnet 4 adressen.
+  const values = form.querySelectorAll('.prefix-input, .octets')
+  answers.forEach((answer, k) => {
+    const mark = document.createElement('span')
+    const ok = answer.result.status === 'ok'
+    mark.className = `sheet-mark ${ok ? 'sheet-ok' : 'sheet-wrong'}`
+    mark.textContent = ok ? '✓' : `✗ ${q.correctAnswer(answer.correct)}`
+    values[k].after(mark)
+  })
 }
 
 function resultScreen(root: HTMLElement, state: QuizState, exercises: SubnetExercise[], progress: QuizProgress): void {
@@ -279,14 +272,6 @@ function resultScreen(root: HTMLElement, state: QuizState, exercises: SubnetExer
 
       <p class="quiz-total"><span>${q.total}</span> <strong>${fmtScore(total)}</strong></p>
 
-      <table class="quiz-scores">
-        <caption>${q.perExercise}</caption>
-        <thead><tr><th scope="col">${q.colExercise}</th><th scope="col">${q.colScore}</th></tr></thead>
-        <tbody>
-          ${scores.map((s, i) => `<tr><th scope="row">${q.exercise(i + 1)}</th><td>${fmtScore(s)}</td></tr>`).join('')}
-        </tbody>
-      </table>
-
       <div class="actions quiz-actions">
         <button type="button" class="btn btn-primary" data-action="print">${q.print}</button>
         <button type="button" class="btn" data-action="copy">${q.copy}</button>
@@ -295,21 +280,34 @@ function resultScreen(root: HTMLElement, state: QuizState, exercises: SubnetExer
       <p class="quiz-copy-status" role="status"></p>
       <div class="quiz-copy-fallback" hidden>
         <label for="quiz-copy-text">${q.copyLabel}</label>
-        <textarea id="quiz-copy-text" class="mono" readonly rows="${6 + scores.length}"></textarea>
+        <textarea id="quiz-copy-text" class="mono" readonly rows="6"></textarea>
       </div>
     </section>
+
+    ${exercises
+      .map(
+        (ex, i) => `
+    <section class="quiz-sheet" data-task="${i}" aria-hidden="true">
+      <h2>${q.sheet}</h2>
+      ${subnetAssignmentHtml(ex)}
+      <form class="panel exercise">${subnetFieldsHtml(ex, idPrefix(i))}</form>
+    </section>`,
+      )
+      .join('')}
 
     <p class="muted quiz-work-hint">${q.workHint}</p>
     ${exercises
       .map(
         (ex, i) => `
     <details class="panel quiz-work">
-      <summary><span>${q.work(i + 1)}</span> <span class="quiz-work-score">${fmtScore(scores[i])}</span></summary>
+      <summary><span>${q.work}</span> <span class="quiz-work-score">${fmtScore(scores[i])}</span></summary>
       ${subnetAssignmentHtml(ex)}
       ${subnetSolutionHtml(ex, answers[i])}
     </details>`,
       )
       .join('')}`
+
+  root.querySelectorAll<HTMLElement>('.quiz-sheet').forEach((sheet) => fillSheet(sheet, exercises[Number(sheet.dataset.task)], Number(sheet.dataset.task), progress))
 
   const text = [
     `${q.title} – ${q.result}`,
@@ -318,7 +316,6 @@ function resultScreen(root: HTMLElement, state: QuizState, exercises: SubnetExer
     `${q.ip}: ${ip}`,
     `${q.link}: ${link}`,
     `${q.total}: ${fmtScore(total)}`,
-    ...scores.map((s, i) => `${q.exercise(i + 1)}: ${fmtScore(s)}`),
   ].join('\n')
 
   const status = root.querySelector<HTMLElement>('.quiz-copy-status')!

@@ -4,15 +4,15 @@ import { GENERATOR_VERSION, generateSubnet, type Level, type SubnetExercise } fr
 import { createRng } from './random'
 
 export const QUIZ_LEVEL: Level = 3
-/** Een toets heeft altijd 3 opgaves. */
-export const QUIZ_COUNT = 3
+/** Een toets heeft altijd 1 opgave. */
+export const QUIZ_COUNT = 1
 /**
  * Samenstelling van de toets. Omhoog als die wijzigt (versie 1: 5 opgaves met 4 subnetten; versie 2: 3 opgaves
- * met 2 subnetten), zodat een oudere toetslink een melding toont in plaats van stilzwijgend andere opgaves.
+ * met 2 subnetten; versie 3: 1 opgave met 2 subnetten), zodat een oudere toetslink een melding toont in plaats van stilzwijgend andere opgaves.
  */
-export const QUIZ_VERSION = 2
+export const QUIZ_VERSION = 3
 
-/** Versie in de toetslink (v=...): generatorversie en toetsversie, bv. "3.2". */
+/** Versie in de toetslink (v=...): generatorversie en toetsversie, bv. "3.3". */
 export function quizVersion(): string {
   return `${GENERATOR_VERSION}.${QUIZ_VERSION}`
 }

@@ -1544,21 +1544,8 @@ input.is-empty {
   overflow-wrap: anywhere;
 }
 
-.quiz-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem 1rem;
-  margin-top: 1.25rem;
-}
-
 .quiz-progress {
-  margin: 0;
-}
-
-.quiz-nav {
-  justify-content: space-between;
+  margin: 1.25rem 0 0;
 }
 
 .quiz-confirm {
@@ -1592,30 +1579,6 @@ input.is-empty {
   font-family: var(--font-heading);
   font-size: 1.6rem;
   color: var(--heading);
-}
-
-.quiz-scores {
-  border-collapse: collapse;
-  min-width: min(20rem, 100%);
-}
-
-.quiz-scores caption {
-  margin-bottom: 0.35rem;
-  text-align: left;
-  font-weight: 700;
-  color: var(--heading);
-}
-
-.quiz-scores th,
-.quiz-scores td {
-  padding: 0.35rem 1.5rem 0.35rem 0;
-  text-align: left;
-  border-bottom: 1px solid var(--border);
-}
-
-.quiz-scores thead th {
-  font-size: 0.8rem;
-  color: var(--muted);
 }
 
 .quiz-copy-status:empty {
@@ -1763,6 +1726,11 @@ input.is-empty {
 }
 
 /* Afdruk van het toetsresultaat (ook als PDF): enkel naam, datum, IP-adres, toetslink en scores. */
+/* Ingevuld blad: enkel voor de afdruk (zie de afdrukopmaak hieronder). */
+.quiz-sheet {
+  display: none;
+}
+
 @media print {
   .site-header,
   .site-footer,
@@ -1792,5 +1760,114 @@ input.is-empty {
   .quiz-meta-link a {
     color: #000;
     text-decoration: none;
+  }
+
+  /* Compacter zodat gegevens, score en ingevuld blad op één A4 passen. */
+  h1 {
+    font-size: 1.5rem;
+  }
+
+  .subtitle {
+    margin-top: 0.1rem;
+  }
+
+  .quiz-result {
+    margin-top: 0.5rem;
+    padding: 0.75rem 1rem;
+  }
+
+  .quiz-total {
+    margin: 0.25rem 0 0;
+  }
+
+  .quiz-sheet {
+    display: block;
+    break-before: avoid;
+  }
+
+  .quiz-sheet h2 {
+    margin: 0.75rem 0 0;
+    font-size: 1.1rem;
+  }
+
+  .quiz-sheet .panel {
+    margin-top: 0.5rem;
+    padding: 0.6rem 1rem;
+  }
+
+  .quiz-sheet .assignment {
+    gap: 0.25rem 2rem;
+  }
+
+  .quiz-sheet .assignment-value {
+    font-size: 1.15rem;
+  }
+
+  .quiz-sheet .form-heading {
+    margin: 0 0 0.4rem;
+    font-size: 1rem;
+  }
+
+  .quiz-sheet .form-heading:not(:first-child) {
+    margin-top: 0.75rem;
+  }
+
+  /* Derde kolom voor de markering in tekst (✓ / ✗ juist: …). */
+  .quiz-sheet .qa.qa-2 {
+    grid-template-columns: max-content 13rem minmax(0, 1fr);
+    gap: 0.2rem 1rem;
+  }
+
+  .quiz-sheet .qa-label {
+    font-size: 0.85rem;
+  }
+
+  /* Een A4 is smaller dan 860px: de tabletregel zet ruimte onder elk waardeblok, niet nodig op het blad. */
+  .quiz-sheet .qa > .octets,
+  .quiz-sheet .qa > .prefix-input {
+    margin-bottom: 0;
+  }
+
+  .quiz-sheet input.octet,
+  .quiz-sheet .prefix-input input {
+    min-height: 0;
+    height: 1.6rem;
+    font-size: 0.85rem;
+    border-radius: 6px;
+  }
+
+  .quiz-sheet .num-input {
+    width: 4.5rem;
+  }
+
+  .quiz-sheet .subnet-cards {
+    grid-template-columns: 1fr;
+    gap: 0.4rem;
+  }
+
+  .quiz-sheet .subnet-card {
+    padding: 0.3rem 0.8rem 0.5rem;
+    break-inside: avoid;
+  }
+
+  /* Randkleur behouden; het icoontje in de hoek overlapt de cijfers in de kleine vakjes en staat al als tekst ernaast. */
+  .quiz-sheet input.is-ok,
+  .quiz-sheet input.is-wrong,
+  .quiz-sheet input.is-empty {
+    background-image: none;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .sheet-mark {
+    font-size: 0.9rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .sheet-wrong {
+    color: var(--err);
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
 }

@@ -1,0 +1,192 @@
+# Spec Delta
+
+## ADDED Requirements
+
+### Requirement: Samenstelling van de toets
+
+Een toets SHALL altijd uit precies 1 opgave van oefening 3 (Subnetten) op niveau Expert bestaan, met dezelfde velden en dezelfde didactische regels als de oefening Subnetten, behalve het aantal uit te schrijven subnetten (zie "Twee subnetten per opgave").
+
+#### Scenario: Altijd 1 opgave
+
+- **WHEN** de student een toets start
+- **THEN** bevat de toets 1 subnetopgave op niveau Expert
+
+#### Scenario: Zelfde velden als de oefening
+
+- **WHEN** de student de toetsopgave bekijkt
+- **THEN** vraagt de opgave geleende bits, nieuw masker, nieuwe prefix, aantal subnetten, hosts per subnet en de uitgeschreven subnetten, net als oefening 3
+
+## MODIFIED Requirements
+
+### Requirement: Startscherm
+
+Voor de toets begint SHALL het systeem een startscherm tonen met uitleg (1 opgave, niveau Expert, feedback pas op het einde), een verplicht naamveld van de student, weergave van de datum en het IP-adres van de computerclient en een knop om de toets te starten.
+
+#### Scenario: Toets starten
+
+- **WHEN** de student op het startscherm een naam invult en op "Start toets" klikt
+- **THEN** verschijnt de opgave en wordt de naam, datum en IP-adres onthouden voor het resultaat
+
+#### Scenario: IP-adres onbekend
+
+- **WHEN** het IP-adres niet opgevraagd kan worden (geen verbinding, server zonder PHP, lokale ontwikkelserver)
+- **THEN** toont het startscherm "IP-adres: onbekend", kan de toets toch starten en vermeldt het resultaat "onbekend"
+
+#### Scenario: IPv4- of IPv6-adres
+
+- **WHEN** de computer van de student de server via IPv4 bereikt
+- **THEN** toont het startscherm het IPv4-adres; bereikt hij de server via IPv6 (de site heeft een IPv4- en een IPv6-adres), dan toont het startscherm dat IPv6-adres
+
+#### Scenario: Starten zonder naam IS NIET MOGELIJK
+
+- **WHEN** de student geen naam invult
+- **THEN** is de knop "Start toets" niet bruikbaar
+
+### Requirement: Toetslink bepaalt de toets
+
+De toetslink SHALL de parameters `seed` en `v` bevatten. Dezelfde `seed` en `v` SHALL voor iedereen exact dezelfde opgave en gevraagde subnetten geven. Een parameter `aantal` in de link SHALL genegeerd en uit de URL verwijderd worden. `v` SHALL ook wijzigen wanneer de samenstelling van de toets wijzigt, zodat een oudere toetslink herkend wordt.
+
+#### Scenario: Gedeelde toetslink
+
+- **WHEN** twee studenten dezelfde toetslink openen
+- **THEN** krijgen ze exact dezelfde opgave met dezelfde gevraagde subnetten
+
+#### Scenario: Link zonder seed
+
+- **WHEN** de student `#/toets` opent zonder `seed`
+- **THEN** kiest het systeem een willekeurige seed en zet het `seed` en `v` in de URL
+
+#### Scenario: Link met aantal
+
+- **WHEN** de link `aantal=5` of `aantal=10` bevat
+- **THEN** bevat de toets 1 opgave en staat er geen `aantal` meer in de URL
+
+#### Scenario: Link van een oudere versie
+
+- **WHEN** de toetslink een `v` bevat die verschilt van de huidige versie van de toets (bv. een link met 3 opgaves met `v=3.2`, of een link van de eerste versie met `v=3`)
+- **THEN** toont de pagina de melding dat de opgaves kunnen verschillen van wat gedeeld werd
+
+### Requirement: Toets indienen
+
+Tijdens de toets SHALL het systeem de opgave tonen met onder de opgave de knop "Toets indienen", zonder knoppen Vorige of Volgende en zonder voortgang ("Opgave 1 van 1"). Het systeem SHALL om bevestiging vragen en daarbij melden hoeveel velden nog leeg zijn. Na het indienen SHALL de antwoorden niet meer aan te passen zijn.
+
+#### Scenario: Toetsscherm
+
+- **WHEN** de student de toets start
+- **THEN** ziet de student de opgave met de knop "Toets indienen" en geen knoppen Vorige of Volgende
+
+#### Scenario: Indienen met Enter
+
+- **WHEN** de student in het laatste veld op Enter drukt
+- **THEN** vraagt het systeem om bevestiging om de toets in te dienen, zonder de opgave te controleren
+
+#### Scenario: Indienen met lege velden
+
+- **WHEN** de student op "Toets indienen" klikt terwijl er nog 3 velden leeg zijn
+- **THEN** vraagt het systeem om bevestiging met de melding dat er nog 3 velden leeg zijn
+
+#### Scenario: Indienen annuleren
+
+- **WHEN** de student de bevestiging annuleert
+- **THEN** blijft de toets open met alle antwoorden
+
+#### Scenario: Na het indienen
+
+- **WHEN** de student de toets bevestigt
+- **THEN** verschijnt de resultaatpagina en kan de student geen antwoorden meer wijzigen
+
+### Requirement: Scoring per veld
+
+De score SHALL per veld berekend worden met dezelfde controleregels als oefening 3: elk juist ingevuld veld telt voor één punt, een leeg of fout veld voor nul. Een veld is één regel in het overzicht van oefening 3; een adres of masker in 4 vakjes telt als één veld. Het resultaat SHALL de totaalscore tonen (behaald/maximum en afgerond percentage), zonder aparte score per opgave.
+
+#### Scenario: Gedeeltelijk juiste opgave
+
+- **WHEN** de student in de opgave met 13 velden er 11 juist invult
+- **THEN** telt de opgave voor 11/13 in de score
+
+#### Scenario: Totaalscore
+
+- **WHEN** de student 11 van de 13 velden juist heeft
+- **THEN** toont het resultaat 11/13 en 85 %
+
+#### Scenario: Geen score per opgave
+
+- **WHEN** de student de resultaatpagina bekijkt
+- **THEN** staat er geen tabel "Score per opgave", enkel de totaalscore
+
+#### Scenario: Adres met één fout vakje
+
+- **WHEN** de student bij het nieuwe masker 3 van de 4 vakjes juist invult
+- **THEN** telt het nieuwe masker als één fout veld (0 punten)
+
+### Requirement: Uitwerking na het indienen
+
+Op de resultaatpagina SHALL het systeem de volledige uitwerking van de opgave kunnen tonen zoals bij oefening 3, met het overzicht waarin naast elk fout of leeg antwoord "jij: …" staat.
+
+#### Scenario: Uitwerking van een opgave bekijken
+
+- **WHEN** de student op de resultaatpagina de uitwerking openklapt
+- **THEN** ziet de student het overzicht met de eigen antwoorden, de stappen, de binaire uitwerking en de tabel met alle subnetten
+
+### Requirement: Resultaat afdrukken
+
+De resultaatpagina SHALL een knop Afdrukken hebben. De afdruk SHALL naam, datum, IP-adres, toetslink en totaalscore bevatten, zonder menu, voettekst en knoppen.
+
+#### Scenario: Afdrukken als PDF
+
+- **WHEN** de student op Afdrukken klikt
+- **THEN** opent het afdrukvenster van de browser met een afdruk zonder menu, voettekst en knoppen
+
+### Requirement: Resultaat kopiëren
+
+De resultaatpagina SHALL een knop hebben die een tekstversie van het resultaat naar het klembord kopieert met naam, datum, IP-adres, toetslink en totaalscore, en SHALL bevestigen dat het gekopieerd is.
+
+#### Scenario: Resultaat kopiëren
+
+- **WHEN** de student op "Kopieer resultaat" klikt
+- **THEN** staat de tekstversie van het resultaat op het klembord, zonder regels per opgave, en verschijnt de melding dat het gekopieerd is
+
+#### Scenario: Klembord niet beschikbaar
+
+- **WHEN** de browser het kopiëren weigert
+- **THEN** toont het systeem de tekstversie in een selecteerbaar tekstvak zodat de student ze zelf kan kopiëren
+
+### Requirement: Toets bewaren binnen het tabblad
+
+Naam, datum, IP-adres, antwoorden en ingediende status SHALL bewaard blijven in hetzelfde browsertabblad, zodat herladen of een taalwissel de toets niet wist. Een andere toetslink (andere `seed` of `v`) SHALL een eigen, lege toets geven.
+
+#### Scenario: Pagina herladen tijdens de toets
+
+- **WHEN** de student tijdens de toets de pagina herlaadt
+- **THEN** staat de toets er weer met alle eerder ingevulde antwoorden
+
+#### Scenario: Taalwissel
+
+- **WHEN** de student tijdens de toets of op de resultaatpagina naar EN wisselt
+- **THEN** verschijnt dezelfde toets in het Engels met dezelfde antwoorden en score
+
+#### Scenario: Herladen na indienen
+
+- **WHEN** de student na het indienen de pagina herlaadt
+- **THEN** verschijnt opnieuw de resultaatpagina, niet een lege toets
+
+### Requirement: Nieuwe toets
+
+Op de resultaatpagina SHALL een knop "Nieuwe toets" een toets met een nieuwe willekeurige seed starten.
+
+#### Scenario: Nieuwe toets starten
+
+- **WHEN** de student op "Nieuwe toets" klikt
+- **THEN** opent het startscherm van een toets met een andere seed, opnieuw met 1 opgave
+
+## REMOVED Requirements
+
+### Requirement: Inhoud van de toets
+
+**Reason**: Vervangen door "Samenstelling van de toets": een toets heeft voortaan 1 opgave in plaats van 3.
+**Migration**: Geen actie nodig. Een toetslink van de vorige versie (`v=3.2`) toont de melding over een oudere versie.
+
+### Requirement: Navigeren tussen opgaves
+
+**Reason**: Met 1 opgave per toets is er niets om tussen te navigeren. Het tonen van de opgave en het indienen vallen nu onder "Toets indienen".
+**Migration**: Geen actie nodig. De knoppen Vorige en Volgende en de voortgang "Opgave k van n" verdwijnen van het toetsscherm.
