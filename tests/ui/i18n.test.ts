@@ -84,6 +84,8 @@ describe('Engelse versie: geen Nederlandse tekst meer', () => {
     screens.push(root.textContent!)
     root.querySelector<HTMLElement>('[data-action="confirm"]')!.click()
     root.querySelectorAll('details').forEach((d) => d.setAttribute('open', ''))
+    // Inclusief het ingevulde blad voor de afdruk (staat in de pagina, enkel zichtbaar bij afdrukken).
+    expect(root.querySelector('.quiz-sheet')!.textContent).toContain('correct:')
     screens.push(root.textContent!)
     for (const screen of screens) {
       const text = screen.replace(/\s+/g, ' ')

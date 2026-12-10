@@ -199,6 +199,8 @@ export const en: Messages = {
     score: (correct: number, total: number, pct: number) => `${correct}/${total} (${pct} %)`,
     link: 'Quiz link',
     work: 'Worked solution',
+    sheet: 'Completed exercise',
+    correctAnswer: (v: string) => `correct: ${v}`,
     workHint: 'Expand the worked solution to see it in full, with your answers next to the correct ones.',
     print: 'Print',
     copy: 'Copy result',

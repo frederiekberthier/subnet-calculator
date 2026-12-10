@@ -204,6 +204,8 @@ export const nl = {
     score: (correct: number, total: number, pct: number) => `${correct}/${total} (${pct} %)`,
     link: 'Toetslink',
     work: 'Uitwerking',
+    sheet: 'Ingevulde opgave',
+    correctAnswer: (v: string) => `juist: ${v}`,
     workHint: 'Klap de uitwerking open voor de volledige oplossing, met jouw antwoorden naast de juiste.',
     print: 'Afdrukken',
     copy: 'Kopieer resultaat',

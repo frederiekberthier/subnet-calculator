@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { quizPage, resetIpLookup } from '../../src/exercises/quiz'
 import { setLang } from '../../src/i18n'
 import { generateQuiz } from '../../src/lib/quiz'
-import { prefixToMask, subnetAt, toOctets } from '../../src/lib/ipv4'
+import { formatIp, prefixToMask, subnetAt, toOctets } from '../../src/lib/ipv4'
 import type { SubnetExercise } from '../../src/lib/generators'
 import { homePage } from '../../src/pages/home'
 import { startRouter } from '../../src/router'
@@ -216,7 +216,9 @@ describe('toets: indienen', () => {
     click('button[type="submit"]', task())
     click('[data-action="confirm"]')
     expect(root.querySelector('.quiz-result')).not.toBeNull()
-    expect(root.querySelector('input')).toBeNull()
+    // Enkel de alleen-lezen vakjes van het afdrukblad: niets meer aan te passen.
+    const inputs = [...root.querySelectorAll<HTMLInputElement>('input')]
+    expect(inputs.every((i) => i.readOnly && i.closest('.quiz-sheet'))).toBe(true)
     render()
     expect(root.querySelector('.quiz-result')).not.toBeNull()
   })
@@ -315,6 +317,71 @@ describe('toets: resultaat', () => {
     render()
     expect(root.querySelector('.quiz-total span')!.textContent).toBe('Total score')
     expect(root.querySelector('.quiz-total strong')!.textContent).toBe(score)
+  })
+})
+
+describe('toets: ingevuld blad op de afdruk', () => {
+  const { plan } = exercise
+  const other = exercise.askIndices[1]
+  const sheet = () => root.querySelector<HTMLElement>('.quiz-sheet')!
+  const octetsOf = (field: string) => [...sheet().querySelectorAll<HTMLInputElement>(`input[data-field="q1-${field}"]`)].map((i) => i.value)
+  /** Markering naast een waardeblok (het element na .prefix-input of .octets). */
+  const markOf = (el: Element) => el.closest('.prefix-input, .octets')!.nextElementSibling!.textContent
+
+  beforeEach(() => {
+    render()
+    start()
+    // Gemengd: geleende bits fout, masker met één fout vakje, broadcast van het tweede subnet leeg, de rest juist.
+    fillCorrect(exercise)
+    type(input('q1-borrowed'), String(plan.borrowedBits + 1))
+    type(root.querySelector<HTMLInputElement>('input[data-field="q1-newmask"][data-index="0"]')!, '0')
+    for (let k = 0; k < 4; k++) type(root.querySelector<HTMLInputElement>(`input[data-field="q1-s${other}-broadcast"][data-index="${k}"]`)!, '')
+    click('button[type="submit"]', task())
+    click('[data-action="confirm"]')
+  })
+
+  it('bevat de opgave en de kop', () => {
+    expect(sheet().querySelector('h2')!.textContent).toBe('Ingevulde opgave')
+    expect(sheet().querySelector('.assignment')!.textContent).toContain(formatIp(exercise.network))
+    expect(sheet().querySelector('.assignment')!.textContent).toContain(String(exercise.requested))
+  })
+
+  it('ingevulde waarden in de vakjes, alleen-lezen; een leeg adres blijft leeg', () => {
+    expect(input('q1-borrowed').value).toBe(String(plan.borrowedBits + 1))
+    expect(input('q1-hosts').value).toBe(String(plan.hostsPerSubnet))
+    expect(octetsOf('s0-network')).toEqual(toOctets(subnetAt(plan, 0).network).map(String))
+    expect(octetsOf(`s${other}-broadcast`)).toEqual(['', '', '', ''])
+    expect([...sheet().querySelectorAll('input')].every((i) => (i as HTMLInputElement).readOnly)).toBe(true)
+  })
+
+  it('13 markeringen: ✓ zonder juist antwoord, ✗ met het juiste antwoord bij fout of leeg', () => {
+    const marks = [...sheet().querySelectorAll('.sheet-mark')].map((m) => m.textContent)
+    expect(marks).toHaveLength(FIELDS)
+    expect(markOf(input('q1-borrowed'))).toBe(`✗ juist: ${plan.borrowedBits}`)
+    expect(markOf(input('q1-hosts'))).toBe('✓')
+    const mask = sheet().querySelector('input[data-field="q1-newmask"]')!
+    expect(markOf(mask)).toBe(`✗ juist: ${formatIp(prefixToMask(plan.newPrefix))}`)
+    const broadcast = sheet().querySelector(`input[data-field="q1-s${other}-broadcast"]`)!
+    expect(markOf(broadcast)).toBe(`✗ juist: ${formatIp(subnetAt(plan, other).broadcast)}`)
+    expect(marks.filter((m) => m === '✓')).toHaveLength(FIELDS - 3)
+  })
+
+  it('zelfde markering als de score: 10/13', () => {
+    expect(root.querySelector('.quiz-total strong')!.textContent).toContain(`${FIELDS - 3}/${FIELDS}`)
+  })
+
+  it('Engels: "correct: …" in plaats van "juist: …"', () => {
+    setLang('en')
+    render()
+    expect(sheet().querySelector('h2')!.textContent).toBe('Completed exercise')
+    expect(markOf(input('q1-borrowed'))).toBe(`✗ correct: ${plan.borrowedBits}`)
+  })
+
+  it('afdrukopmaak: het blad is enkel zichtbaar bij het afdrukken', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/style.css'), 'utf8')
+    const print = css.indexOf('@media print')
+    expect(css.slice(0, print)).toMatch(/\.quiz-sheet\s*\{[^}]*display:\s*none/)
+    expect(css.slice(print)).toMatch(/\.quiz-sheet\s*\{[^}]*display:\s*block/)
   })
 })
 

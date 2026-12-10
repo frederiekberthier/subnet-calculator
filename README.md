@@ -105,7 +105,7 @@ Op `#/toets` legt een student een toets af: altijd **1 opgave Subnetten** (oefen
 - **Indienen** ("Toets indienen"): een bevestiging meldt hoeveel velden nog leeg zijn; daarna zijn de antwoorden niet meer aan te passen.
 - **Score per veld**: elk juist veld telt voor één punt, een leeg of fout veld voor nul. Een adres of masker in 4 vakjes telt als **één** veld (één fout vakje = het hele adres fout), net als in het overzicht van de oefening. Het resultaat toont de totaalscore (bv. 11/13, 85 %).
 - **Resultaat**: naam, datum en tijd, IP-adres, toetslink en de totaalscore, plus de volledige uitwerking (openklappen) met "jij: …" naast elk fout antwoord.
-  - **Afdrukken** (ook als PDF): enkel de gegevens en de score, zonder menu, voettekst, knoppen of uitwerking.
+  - **Afdrukken** (ook als PDF): de gegevens en de score, plus de **ingevulde opgave**: de opgave en alle velden zoals de student ze invulde, in de layout van het toetsscherm. Naast elk veld staat ✓, of ✗ met het juiste antwoord ("✗ juist: 255.255.248.0"), in tekst zodat het ook in zwart-wit leesbaar is. Het geheel past op één A4 en bevat geen menu, voettekst, knoppen of uitwerking. Dit blad is enkel zichtbaar bij het afdrukken, niet op het scherm.
   - **Kopieer resultaat**: dezelfde gegevens als tekst op het klembord, bv. om in te dienen op het leerplatform. Lukt kopiëren niet, dan verschijnt de tekst in een tekstvak om zelf te kopiëren.
   - **Nieuwe toets**: een andere toets (nieuwe seed).
 - **Bewaard per tabblad**: naam, antwoorden en het resultaat blijven bewaard bij herladen of een taalwissel, maar enkel in hetzelfde browsertabblad (`sessionStorage`). Een nieuw tabblad of venster begint een lege toets.

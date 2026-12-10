@@ -222,6 +222,31 @@ function answersOf(ex: SubnetExercise, i: number, progress: QuizProgress): Answe
   return evaluateSubnetTask(form, ex, idPrefix(i), false)
 }
 
+/**
+ * Ingevuld blad voor de afdruk: de velden van het toetsscherm met de antwoorden van de student (alleen-lezen),
+ * gemarkeerd zoals bij Controleer, plus per veld een markering in tekst (✓, of ✗ met het juiste antwoord),
+ * omdat kleur en achtergrondiconen bij het afdrukken (zwart-wit) wegvallen.
+ */
+function fillSheet(sheet: HTMLElement, ex: SubnetExercise, i: number, progress: QuizProgress): void {
+  const q = t().quiz
+  const form = sheet.querySelector('form')!
+  form.querySelectorAll<HTMLInputElement>('input').forEach((input) => {
+    input.value = progress.answers[answerKey(input)] ?? ''
+    input.readOnly = true
+    input.tabIndex = -1
+  })
+  const answers = evaluateSubnetTask(form, ex, idPrefix(i), true)
+  // De waardeblokken staan in dezelfde volgorde als de antwoorden: geleende bits, masker, prefix, ..., per subnet 4 adressen.
+  const values = form.querySelectorAll('.prefix-input, .octets')
+  answers.forEach((answer, k) => {
+    const mark = document.createElement('span')
+    const ok = answer.result.status === 'ok'
+    mark.className = `sheet-mark ${ok ? 'sheet-ok' : 'sheet-wrong'}`
+    mark.textContent = ok ? '✓' : `✗ ${q.correctAnswer(answer.correct)}`
+    values[k].after(mark)
+  })
+}
+
 function resultScreen(root: HTMLElement, state: QuizState, exercises: SubnetExercise[], progress: QuizProgress): void {
   const q = t().quiz
   const answers = exercises.map((ex, i) => answersOf(ex, i, progress))
@@ -259,6 +284,17 @@ function resultScreen(root: HTMLElement, state: QuizState, exercises: SubnetExer
       </div>
     </section>
 
+    ${exercises
+      .map(
+        (ex, i) => `
+    <section class="quiz-sheet" data-task="${i}" aria-hidden="true">
+      <h2>${q.sheet}</h2>
+      ${subnetAssignmentHtml(ex)}
+      <form class="panel exercise">${subnetFieldsHtml(ex, idPrefix(i))}</form>
+    </section>`,
+      )
+      .join('')}
+
     <p class="muted quiz-work-hint">${q.workHint}</p>
     ${exercises
       .map(
@@ -270,6 +306,8 @@ function resultScreen(root: HTMLElement, state: QuizState, exercises: SubnetExer
     </details>`,
       )
       .join('')}`
+
+  root.querySelectorAll<HTMLElement>('.quiz-sheet').forEach((sheet) => fillSheet(sheet, exercises[Number(sheet.dataset.task)], Number(sheet.dataset.task), progress))
 
   const text = [
     `${q.title} – ${q.result}`,
