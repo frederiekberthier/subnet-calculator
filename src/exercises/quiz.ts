@@ -1,16 +1,29 @@
 // Toets (#/toets): één subnetopgave op niveau Expert, zonder feedback tot de toets ingediend is.
-// De pagina wordt altijd volledig opgebouwd uit de voortgang (quiz-state), zodat herladen en een taalwissel
-// (router.rerender) hetzelfde scherm geven: startscherm, opgave of resultaat.
+// De pagina wordt altijd volledig opgebouwd uit de poging van dit tabblad (quiz-state), zodat herladen en een
+// taalwissel (router.rerender) hetzelfde scherm geven: startscherm, opgave of resultaat.
+// De seed van de toets staat niet in de URL; een link met seed (#/toets?seed=..) opent de nakijkmodus.
 import { getLang, t } from '../i18n'
 import { fetchClientIp } from '../lib/client-ip'
 import type { SubnetExercise } from '../lib/generators'
 import { escapeHtml } from '../lib/html'
-import { generateQuiz, percentage, QUIZ_COUNT, quizVersion, scoreOf, type Score } from '../lib/quiz'
-import { randomSeed } from '../lib/random'
+import { durationParts, generateQuiz, percentage, QUIZ_COUNT, quizVersion, scoreOf, type Score } from '../lib/quiz'
 import type { Page } from '../router'
 import { outdatedNoticeHtml } from '../ui/exercise'
 import type { Answer } from '../ui/overview'
-import { loadProgress, readQuizState, saveProgress, type QuizProgress, type QuizState } from '../ui/quiz-state'
+import {
+  attemptKey,
+  clearCurrentAttemptId,
+  currentAttemptId,
+  ensureAttempt,
+  loadAttempt,
+  newAttempt,
+  purgeOldAttempts,
+  readQuizState,
+  saveAttempt,
+  setCurrentAttemptId,
+  type QuizAttempt,
+  type QuizState,
+} from '../ui/quiz-state'
 import { evaluateSubnetTask, subnetAssignmentHtml, subnetFieldsHtml, subnetSolutionHtml, wireSubnetTask } from './subnet-task'
 
 export const QUIZ_PATH = '/toets'
@@ -21,12 +34,45 @@ const idPrefix = (i: number) => `q${i + 1}-`
 /** Sleutel per invoervak, zoals in de router: id, of veldnaam + index voor adresvakjes. */
 const answerKey = (input: HTMLInputElement) => (input.dataset.field ? `${input.dataset.field}:${input.dataset.index}` : input.id)
 
-/** Voortgang lezen, aanpassen en meteen bewaren (nooit een oude kopie overschrijven). */
-function updateProgress(state: QuizState, change: (p: QuizProgress) => void): QuizProgress {
-  const progress = loadProgress(state)
-  change(progress)
-  saveProgress(state, progress)
-  return progress
+/**
+ * Poging lezen, aanpassen en meteen bewaren (nooit een oude kopie overschrijven). Is ze intussen ingediend
+ * (bv. in een gedupliceerd tabblad), dan wordt er niets meer bewaard en is het resultaat null.
+ * Enkel het IP-adres mag na het indienen nog aangevuld worden (evenIfSubmitted).
+ */
+function updateAttempt(id: string, change: (p: QuizAttempt) => void, evenIfSubmitted = false): QuizAttempt | null {
+  const attempt = loadAttempt(id)
+  if (!attempt || (attempt.submitted && !evenIfSubmitted)) return null
+  change(attempt)
+  saveAttempt(attempt)
+  return attempt
+}
+
+/** Welk scherm staat er nu? Voor de synchronisatie tussen tabbladen. */
+function shownScreen(root: HTMLElement): 'start' | 'task' | 'result' | null {
+  if (root.querySelector('.quiz-result')) return 'result'
+  if (root.querySelector('.quiz-task')) return 'task'
+  if (root.querySelector('.quiz-start')) return 'start'
+  return null
+}
+
+const screenOf = (attempt: QuizAttempt) => (attempt.submitted ? 'result' : attempt.started ? 'task' : 'start')
+
+// Een ander tabblad met dezelfde poging (gedupliceerd tabblad) startte of diende de toets in: dit tabblad volgt.
+// Eén listener voor de hele pagina; de root wordt bij elke toetspagina bijgewerkt.
+let syncRoot: HTMLElement | null = null
+let syncing = false
+
+function syncWithOtherTabs(root: HTMLElement): void {
+  syncRoot = root
+  if (syncing) return
+  syncing = true
+  window.addEventListener('storage', (e) => {
+    const id = currentAttemptId()
+    if (!syncRoot?.isConnected || !id || e.key !== attemptKey(id)) return
+    if (location.hash.replace(/^#/, '').split('?')[0] !== QUIZ_PATH) return
+    const attempt = loadAttempt(id)
+    if (attempt && shownScreen(syncRoot) !== screenOf(attempt)) quizPage(syncRoot)
+  })
 }
 
 // Het IP-adres wordt één keer per paginabezoek opgevraagd, niet bij elke taalwissel opnieuw.
@@ -49,38 +95,81 @@ export function resetIpLookup(): void {
 
 const locale = () => (getLang() === 'nl' ? 'nl-BE' : 'en-GB')
 
-/** Link naar deze toets, zonder taal: wie hem opent, krijgt dezelfde opgaves in zijn eigen taal. */
-export function quizLink(state: QuizState): string {
+/** Nakijklink van een toets, zonder taal: wie hem opent, krijgt dezelfde opgave met de uitwerking in zijn eigen taal. */
+export function quizLink(attempt: Pick<QuizAttempt, 'seed' | 'version'>): string {
   const url = new URL(location.href)
   url.searchParams.delete('lang')
-  url.hash = `#${state.path}?seed=${state.seed}&v=${quizVersion()}`
+  url.hash = `#${QUIZ_PATH}?seed=${attempt.seed}&v=${attempt.version}`
   return url.toString()
 }
 
+/** Melding als de poging met een andere versie van de toets gemaakt werd (de opgave kan dan verschillen). */
+const attemptNotice = (attempt: QuizAttempt) => outdatedNoticeHtml({ outdated: attempt.version !== quizVersion() })
+
 export const quizPage: Page = (root) => {
   const state = readQuizState(QUIZ_PATH)
-  const exercises = generateQuiz(state.seed)
-  const progress = loadProgress(state)
-  if (progress.submitted) resultScreen(root, state, exercises, progress)
-  else if (progress.started) quizScreen(root, state, exercises, progress)
-  else startScreen(root, state, progress)
+  if (state.mode === 'review') {
+    reviewScreen(root, state)
+    return
+  }
+  purgeOldAttempts()
+  syncWithOtherTabs(root)
+  const attempt = ensureAttempt()
+  const exercises = generateQuiz(attempt.seed)
+  if (attempt.submitted) resultScreen(root, exercises, attempt)
+  else if (attempt.started) quizScreen(root, exercises, attempt)
+  else startScreen(root, attempt)
+}
+
+/** Een nieuwe toets in dit tabblad (de naam blijft ingevuld); de vorige poging blijft ongewijzigd bewaard. */
+function startNewAttempt(name: string): void {
+  const next = { ...newAttempt(), name }
+  saveAttempt(next)
+  setCurrentAttemptId(next.id)
+}
+
+// ---------------------------------------------------------------------------
+// Nakijkmodus
+
+function reviewScreen(root: HTMLElement, state: Extract<QuizState, { mode: 'review' }>): void {
+  const q = t().quiz
+  const [ex] = generateQuiz(state.seed)
+  // De menulink "Toets" moet hier wel navigeren (naar een echte toets), ook al is het pad hetzelfde.
+  root.dataset.navLeave = ''
+  root.innerHTML = `
+    <h1>${q.title}</h1>
+    <p class="subtitle">${q.reviewSubtitle}</p>
+    <p class="notice quiz-review-notice" role="status">${q.reviewNotice}</p>
+    ${outdatedNoticeHtml(state)}
+    <section class="panel quiz-review">
+      ${subnetAssignmentHtml(ex)}
+      ${subnetSolutionHtml(ex)}
+    </section>
+    <div class="actions">
+      <a class="btn btn-primary" href="#${QUIZ_PATH}" data-action="take-quiz">${q.reviewStart}</a>
+    </div>`
+
+  // Vanuit de nakijkmodus naar een toets: is de toets van dit tabblad al ingediend, dan een nieuwe.
+  root.querySelector('[data-action="take-quiz"]')!.addEventListener('click', () => {
+    const id = currentAttemptId()
+    if (id && loadAttempt(id)?.submitted) clearCurrentAttemptId()
+  })
 }
 
 // ---------------------------------------------------------------------------
 // Startscherm
 
-function startScreen(root: HTMLElement, state: QuizState, progress: QuizProgress): void {
+function startScreen(root: HTMLElement, attempt: QuizAttempt): void {
   const q = t().quiz
   const ipText = () => (ipResult === undefined ? q.ipLoading : (ipResult ?? q.ipUnknown))
   root.innerHTML = `
     <h1>${q.title}</h1>
     <p class="subtitle">${q.subtitle}</p>
     <p class="lead">${q.lead(QUIZ_COUNT)}</p>
-    ${outdatedNoticeHtml(state)}
 
     <form class="panel quiz-start" novalidate>
       <label class="quiz-name-label" for="quiz-name">${q.name}</label>
-      <input id="quiz-name" class="quiz-name" autocomplete="name" maxlength="80" required aria-describedby="quiz-name-hint" value="${escapeHtml(progress.name)}">
+      <input id="quiz-name" class="quiz-name" autocomplete="name" maxlength="80" required aria-describedby="quiz-name-hint" value="${escapeHtml(attempt.name)}">
       <p id="quiz-name-hint" class="muted small">${q.nameHint}</p>
       <dl class="quiz-meta">
         <div><dt>${q.date}</dt><dd>${new Date().toLocaleDateString(locale())}</dd></div>
@@ -88,7 +177,7 @@ function startScreen(root: HTMLElement, state: QuizState, progress: QuizProgress
       </dl>
       <p class="muted small">${q.tabNote}</p>
       <div class="actions">
-        <button type="submit" class="btn btn-primary" ${progress.name.trim() ? '' : 'disabled'}>${q.start}</button>
+        <button type="submit" class="btn btn-primary" ${attempt.name.trim() ? '' : 'disabled'}>${q.start}</button>
       </div>
     </form>`
 
@@ -99,7 +188,7 @@ function startScreen(root: HTMLElement, state: QuizState, progress: QuizProgress
 
   // De naam wordt meteen bewaard: na een taalwissel of herladen staat hij er nog.
   name.addEventListener('input', () => {
-    updateProgress(state, (p) => (p.name = name.value))
+    if (!updateAttempt(attempt.id, (p) => (p.name = name.value))) return quizPage(root)
     start.disabled = name.value.trim() === ''
   })
   void lookupIp().then(() => {
@@ -113,15 +202,17 @@ function startScreen(root: HTMLElement, state: QuizState, progress: QuizProgress
       return
     }
     // Starten wacht niet op het IP-adres; komt het later nog binnen, dan wordt het alsnog bewaard.
-    updateProgress(state, (p) => {
+    // Al gestart in een gedupliceerd tabblad: dan blijft de starttijd van dat tabblad.
+    updateAttempt(attempt.id, (p) => {
+      if (p.started) return
       p.name = name.value.trim()
-      p.date = new Date().toISOString()
+      p.startedAt = new Date().toISOString()
       p.ip = ipResult ?? null
       p.started = true
     })
     if (ipResult === undefined) {
       void lookupIp().then((ip) => {
-        if (ip) updateProgress(state, (p) => (p.ip ??= ip))
+        if (ip) updateAttempt(attempt.id, (p) => (p.ip ??= ip), true)
       })
     }
     quizPage(root)
@@ -137,14 +228,14 @@ function startScreen(root: HTMLElement, state: QuizState, progress: QuizProgress
 // ---------------------------------------------------------------------------
 // Opgave
 
-function quizScreen(root: HTMLElement, state: QuizState, exercises: SubnetExercise[], progress: QuizProgress): void {
+function quizScreen(root: HTMLElement, exercises: SubnetExercise[], attempt: QuizAttempt): void {
   const q = t().quiz
   // De toets heeft één opgave; het gegevensmodel blijft een lijst (idPrefix(0), scoring en resultaat).
   const ex = exercises[0]
   root.innerHTML = `
     <h1>${q.title}</h1>
-    <p class="subtitle">${escapeHtml(progress.name)}</p>
-    ${outdatedNoticeHtml(state)}
+    <p class="subtitle">${escapeHtml(attempt.name)}</p>
+    ${attemptNotice(attempt)}
     <section class="quiz-task" aria-labelledby="quiz-task">
       <h2 id="quiz-task" class="quiz-progress">${q.task}</h2>
       ${subnetAssignmentHtml(ex)}
@@ -171,18 +262,29 @@ function quizScreen(root: HTMLElement, state: QuizState, exercises: SubnetExerci
   const dialog = root.querySelector<HTMLDialogElement>('dialog')!
 
   for (const input of inputs()) {
-    const value = progress.answers[answerKey(input)]
+    const value = attempt.answers[answerKey(input)]
     if (value !== undefined) input.value = value
   }
 
   // Alle antwoorden bewaren na elke wijziging (ook na plakken van een adres, dat meerdere vakjes vult).
-  const snapshot = () =>
-    updateProgress(state, (p) => {
+  // Is de toets intussen in een ander tabblad ingediend, dan wordt er niets meer bewaard en volgt het resultaat.
+  let closed = false
+  const showResult = () => {
+    closed = true
+    if (dialog.open) dialog.close()
+    quizPage(root)
+  }
+  const snapshot = (): boolean => {
+    if (closed) return false
+    const saved = updateAttempt(attempt.id, (p) => {
       for (const input of inputs()) {
         if (input.value === '') delete p.answers[answerKey(input)]
         else p.answers[answerKey(input)] = input.value
       }
     })
+    if (!saved) showResult()
+    return saved !== null
+  }
   form.addEventListener('input', snapshot)
   form.addEventListener('paste', snapshot)
   form.addEventListener('focusout', snapshot)
@@ -191,7 +293,7 @@ function quizScreen(root: HTMLElement, state: QuizState, exercises: SubnetExerci
   // Enter in het laatste veld of de knop "Toets indienen": nooit controleren, enkel om bevestiging vragen.
   form.addEventListener('submit', (e) => {
     e.preventDefault()
-    snapshot()
+    if (!snapshot()) return
     const empty = evaluateSubnetTask(form, ex, idPrefix(0), false).filter((a) => a.result.status === 'empty').length
     dialog.querySelector('.quiz-confirm-empty')!.textContent = q.confirmEmpty(empty)
     dialog.showModal()
@@ -200,8 +302,14 @@ function quizScreen(root: HTMLElement, state: QuizState, exercises: SubnetExerci
 
   dialog.querySelector('[data-action="cancel"]')!.addEventListener('click', () => dialog.close())
   dialog.querySelector('[data-action="confirm"]')!.addEventListener('click', () => {
-    snapshot()
-    updateProgress(state, (p) => (p.submitted = true))
+    // Al ingediend in een ander tabblad: niets overschrijven, enkel het bestaande resultaat tonen.
+    if (snapshot()) {
+      updateAttempt(attempt.id, (p) => {
+        p.submitted = true
+        p.submittedAt = new Date().toISOString()
+      })
+    }
+    closed = true
     dialog.close()
     quizPage(root)
     const h1 = root.querySelector<HTMLElement>('h1')!
@@ -215,10 +323,10 @@ function quizScreen(root: HTMLElement, state: QuizState, exercises: SubnetExerci
 // Resultaat
 
 /** Antwoorden van een opgave controleren vanuit de bewaarde waarden (de invulvelden staan niet meer op het scherm). */
-function answersOf(ex: SubnetExercise, i: number, progress: QuizProgress): Answer[] {
+function answersOf(ex: SubnetExercise, i: number, attempt: QuizAttempt): Answer[] {
   const form = document.createElement('form')
   form.innerHTML = subnetFieldsHtml(ex, idPrefix(i))
-  form.querySelectorAll<HTMLInputElement>('input').forEach((input) => (input.value = progress.answers[answerKey(input)] ?? ''))
+  form.querySelectorAll<HTMLInputElement>('input').forEach((input) => (input.value = attempt.answers[answerKey(input)] ?? ''))
   return evaluateSubnetTask(form, ex, idPrefix(i), false)
 }
 
@@ -227,11 +335,11 @@ function answersOf(ex: SubnetExercise, i: number, progress: QuizProgress): Answe
  * gemarkeerd zoals bij Controleer, plus per veld een markering in tekst (✓, of ✗ met het juiste antwoord),
  * omdat kleur en achtergrondiconen bij het afdrukken (zwart-wit) wegvallen.
  */
-function fillSheet(sheet: HTMLElement, ex: SubnetExercise, i: number, progress: QuizProgress): void {
+function fillSheet(sheet: HTMLElement, ex: SubnetExercise, i: number, attempt: QuizAttempt): void {
   const q = t().quiz
   const form = sheet.querySelector('form')!
   form.querySelectorAll<HTMLInputElement>('input').forEach((input) => {
-    input.value = progress.answers[answerKey(input)] ?? ''
+    input.value = attempt.answers[answerKey(input)] ?? ''
     input.readOnly = true
     input.tabIndex = -1
   })
@@ -247,25 +355,33 @@ function fillSheet(sheet: HTMLElement, ex: SubnetExercise, i: number, progress: 
   })
 }
 
-function resultScreen(root: HTMLElement, state: QuizState, exercises: SubnetExercise[], progress: QuizProgress): void {
+function resultScreen(root: HTMLElement, exercises: SubnetExercise[], attempt: QuizAttempt): void {
   const q = t().quiz
-  const answers = exercises.map((ex, i) => answersOf(ex, i, progress))
+  const answers = exercises.map((ex, i) => answersOf(ex, i, attempt))
   const scores = answers.map((a) => scoreOf(a.map((x) => x.result)))
   const total: Score = scores.reduce((sum, s) => ({ correct: sum.correct + s.correct, total: sum.total + s.total }), { correct: 0, total: 0 })
   const fmtScore = (s: Score) => q.score(s.correct, s.total, percentage(s))
-  const date = progress.date ? new Date(progress.date).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' }) : ''
-  const ip = progress.ip ?? q.ipUnknown
-  const link = quizLink(state)
+  const date = attempt.startedAt ? new Date(attempt.startedAt).toLocaleDateString(locale(), { dateStyle: 'short' } as Intl.DateTimeFormatOptions) : ''
+  const time = (iso: string) => (iso ? new Date(iso).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) : '')
+  const startedAt = time(attempt.startedAt)
+  const submittedAt = time(attempt.submittedAt)
+  const parts = durationParts(attempt.startedAt, attempt.submittedAt)
+  const duration = parts ? q.durationValue(parts.min, parts.sec) : ''
+  const ip = attempt.ip ?? q.ipUnknown
+  const link = quizLink(attempt)
 
   root.innerHTML = `
     <h1>${q.title}</h1>
     <p class="subtitle">${q.result}</p>
-    ${outdatedNoticeHtml(state)}
+    ${attemptNotice(attempt)}
 
     <section class="panel quiz-result">
       <dl class="quiz-meta">
-        <div><dt>${q.name}</dt><dd>${escapeHtml(progress.name)}</dd></div>
+        <div><dt>${q.name}</dt><dd>${escapeHtml(attempt.name)}</dd></div>
         <div><dt>${q.date}</dt><dd>${date}</dd></div>
+        <div><dt>${q.startedAt}</dt><dd class="quiz-started">${startedAt}</dd></div>
+        <div><dt>${q.submittedAt}</dt><dd class="quiz-submitted">${submittedAt}</dd></div>
+        <div><dt>${q.duration}</dt><dd class="quiz-duration">${duration}</dd></div>
         <div><dt>${q.ip}</dt><dd class="mono">${escapeHtml(ip)}</dd></div>
         <div class="quiz-meta-link"><dt>${q.link}</dt><dd><a href="${escapeHtml(link)}">${escapeHtml(link)}</a></dd></div>
       </dl>
@@ -307,12 +423,15 @@ function resultScreen(root: HTMLElement, state: QuizState, exercises: SubnetExer
       )
       .join('')}`
 
-  root.querySelectorAll<HTMLElement>('.quiz-sheet').forEach((sheet) => fillSheet(sheet, exercises[Number(sheet.dataset.task)], Number(sheet.dataset.task), progress))
+  root.querySelectorAll<HTMLElement>('.quiz-sheet').forEach((sheet) => fillSheet(sheet, exercises[Number(sheet.dataset.task)], Number(sheet.dataset.task), attempt))
 
   const text = [
     `${q.title} – ${q.result}`,
-    `${q.name}: ${progress.name}`,
+    `${q.name}: ${attempt.name}`,
     `${q.date}: ${date}`,
+    `${q.startedAt}: ${startedAt}`,
+    `${q.submittedAt}: ${submittedAt}`,
+    `${q.duration}: ${duration}`,
     `${q.ip}: ${ip}`,
     `${q.link}: ${link}`,
     `${q.total}: ${fmtScore(total)}`,
@@ -339,6 +458,16 @@ function resultScreen(root: HTMLElement, state: QuizState, exercises: SubnetExer
     }
   })
   root.querySelector('[data-action="new-quiz"]')!.addEventListener('click', () => {
-    location.hash = `#${QUIZ_PATH}?seed=${randomSeed()}`
+    startNewAttempt(attempt.name)
+    if (location.hash !== `#${QUIZ_PATH}`) {
+      location.hash = `#${QUIZ_PATH}`
+      return
+    }
+    // Zelfde hash: geen hashchange, dus zelf het startscherm tonen.
+    quizPage(root)
+    const h1 = root.querySelector<HTMLElement>('h1')!
+    h1.tabIndex = -1
+    h1.focus({ preventScroll: true })
+    window.scrollTo(0, 0)
   })
 }

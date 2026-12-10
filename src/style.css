@@ -1762,6 +1762,12 @@ input.is-empty {
     text-decoration: none;
   }
 
+  /* Naam, datum, tijden, duur en IP-adres: compact, zodat de afdruk met de tijdsgegevens op één A4 blijft. */
+  .quiz-result .quiz-meta {
+    gap: 0.35rem 1.5rem;
+    margin-bottom: 0.5rem;
+  }
+
   /* Compacter zodat gegevens, score en ingevuld blad op één A4 passen. */
   h1 {
     font-size: 1.5rem;

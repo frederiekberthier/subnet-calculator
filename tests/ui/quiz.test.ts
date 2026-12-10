@@ -9,13 +9,15 @@ import { formatIp, prefixToMask, subnetAt, toOctets } from '../../src/lib/ipv4'
 import type { SubnetExercise } from '../../src/lib/generators'
 import { homePage } from '../../src/pages/home'
 import { startRouter } from '../../src/router'
-import { clearProgressMemory } from '../../src/ui/quiz-state'
+import { attemptKey, clearProgressMemory, currentAttemptId, loadAttempt, type QuizAttempt } from '../../src/ui/quiz-state'
 
-const SEED = 42
-const HASH = `#/toets?seed=${SEED}`
-const [exercise] = generateQuiz(SEED)
+const HASH = '#/toets'
 
 let root: HTMLElement
+
+/** De poging van dit tabblad en haar opgave (de seed staat niet meer in de URL). */
+const attempt = (): QuizAttempt => loadAttempt(currentAttemptId()!)!
+const exercise = (): SubnetExercise => generateQuiz(attempt().seed)[0]
 
 /** De pagina opnieuw opbouwen, zoals na herladen (de opslag van het tabblad blijft). */
 function render(hash = HASH): HTMLElement {
@@ -79,15 +81,21 @@ afterEach(() => {
 })
 
 describe('toets: startscherm', () => {
-  it('#/toets toont het startscherm en zet seed en versie in de URL, zonder aantal', () => {
+  it('#/toets toont het startscherm; de URL blijft #/toets, zonder seed of versie', () => {
     render('#/toets')
     expect(root.querySelector('h1')!.textContent).toBe('Toets subnetten')
     expect(root.querySelector('.lead')!.textContent).toContain('1 opgave ')
     expect(root.querySelector('.lead')!.textContent).toContain('Expert')
-    const q = new URLSearchParams(location.hash.split('?')[1])
-    expect(q.get('seed')).toMatch(/^\d+$/)
-    expect(q.has('aantal')).toBe(false)
-    expect(q.get('v')).toBe('3.3')
+    expect(location.hash).toBe('#/toets')
+  })
+
+  it('de seed staat nergens op het startscherm of de opgave', () => {
+    render()
+    const seed = String(attempt().seed)
+    expect(root.innerHTML).not.toContain(seed)
+    start()
+    expect(location.hash).toBe('#/toets')
+    expect(root.innerHTML).not.toContain(seed)
   })
 
   it('Start toets is pas bruikbaar met een naam', () => {
@@ -114,22 +122,9 @@ describe('toets: startscherm', () => {
     expect(task().querySelector('h2')!.textContent).toBe('Opgave')
   })
 
-  it('oudere versie in de link wordt gemeld', () => {
-    render(`${HASH}&v=1`)
-    expect(root.querySelector('.notice')).not.toBeNull()
-  })
-
-  it('een link van versie 1 van de toets (aantal=5, v=3) toont de melding en 1 opgave', () => {
-    render('#/toets?seed=12345&aantal=5&v=3')
-    expect(root.querySelector('.notice')).not.toBeNull()
-    expect(root.querySelector('.lead')!.textContent).toContain('1 opgave ')
-    expect(location.hash).toBe('#/toets?seed=12345&v=3.3')
-  })
-
-  it('een link van versie 2 van de toets (3 opgaves, v=3.2) toont de melding', () => {
-    render('#/toets?seed=12345&v=3.2')
-    expect(root.querySelector('.notice')).not.toBeNull()
-    expect(location.hash).toBe('#/toets?seed=12345&v=3.3')
+  it('de tabbladnota: een nieuw tabblad geeft een andere toets', () => {
+    render()
+    expect(root.querySelector('.quiz-start')!.textContent).toContain('Een nieuw tabblad of venster geeft een andere toets')
   })
 })
 
@@ -150,7 +145,7 @@ describe('toets: opgave', () => {
 
   it('zelfde velden als de oefening Subnetten', () => {
     const legends = [...task().querySelectorAll('.subnet-card legend')].map((l) => l.textContent)
-    expect(legends).toEqual(['Subnet 1', `Subnet ${exercise.askIndices[1] + 1}`])
+    expect(legends).toEqual(['Subnet 1', `Subnet ${exercise().askIndices[1] + 1}`])
     for (const id of ['q1-borrowed', 'q1-newprefix', 'q1-subnets', 'q1-hosts']) expect(input(id)).not.toBeNull()
   })
 
@@ -207,7 +202,7 @@ describe('toets: indienen', () => {
   })
 
   it('alles ingevuld: de bevestiging meldt dat alle velden ingevuld zijn', () => {
-    fillCorrect(exercise)
+    fillCorrect(exercise())
     click('button[type="submit"]', task())
     expect(dialog().textContent).toContain('Alle velden zijn ingevuld.')
   })
@@ -230,7 +225,7 @@ describe('toets: resultaat', () => {
     await vi.waitFor(() => expect(root.querySelector('.quiz-ip')!.textContent).toBe('81.82.83.84'))
     start('An <b>Peeters</b>')
     // Volledig juist, maar één vakje van het nieuwe masker fout.
-    fillCorrect(exercise)
+    fillCorrect(exercise())
     type(root.querySelector<HTMLInputElement>('input[data-field="q1-newmask"][data-index="0"]')!, '0')
     click('button[type="submit"]', task())
     click('[data-action="confirm"]')
@@ -246,13 +241,14 @@ describe('toets: resultaat', () => {
     expect(root.textContent).not.toContain('Score per opgave')
   })
 
-  it('naam (veilig getoond), datum, IP-adres en toetslink', () => {
+  it('naam (veilig getoond), datum, IP-adres en nakijklink met de seed van de poging', () => {
     const meta = root.querySelector('.quiz-meta')!
     expect(meta.querySelector('b')).toBeNull()
     expect(meta.textContent).toContain('An <b>Peeters</b>')
     expect(meta.textContent).toContain('81.82.83.84')
     expect(meta.textContent).toContain(new Date().toLocaleDateString('nl-BE', { dateStyle: 'short' } as Intl.DateTimeFormatOptions))
-    expect(meta.querySelector('a')!.getAttribute('href')).toContain(`#/toets?seed=${SEED}&v=3.3`)
+    expect(meta.textContent).toContain('Nakijklink')
+    expect(meta.querySelector('a')!.getAttribute('href')).toContain(`#/toets?seed=${attempt().seed}&v=3.3`)
   })
 
   it('één uitwerking met "jij: …" naast een fout antwoord', () => {
@@ -274,7 +270,11 @@ describe('toets: resultaat', () => {
     const text = (writeText.mock.calls[0] as unknown as [string])[0]
     expect(text).toContain('Naam: An <b>Peeters</b>')
     expect(text).toContain('IP-adres: 81.82.83.84')
-    expect(text).toContain(`#/toets?seed=${SEED}&v=3.3`)
+    expect(text).toContain(`Nakijklink: `)
+    expect(text).toContain(`#/toets?seed=${attempt().seed}&v=3.3`)
+    expect(text).toMatch(/Gestart: \d\d:\d\d/)
+    expect(text).toMatch(/Ingediend: \d\d:\d\d/)
+    expect(text).toMatch(/Duur: \d+ min \d+ s/)
     expect(text).toContain(`Totaalscore: ${FIELDS - 1}/${FIELDS}`)
     expect(text).not.toMatch(/Opgave \d/)
     expect(root.querySelector<HTMLElement>('.quiz-copy-fallback')!.hidden).toBe(true)
@@ -301,14 +301,18 @@ describe('toets: resultaat', () => {
     for (const selector of ['.site-header', '.site-footer', '.actions']) expect(print).toContain(selector)
   })
 
-  it('Nieuwe toets: andere seed, geen aantal, startscherm met 1 opgave', () => {
+  it('Nieuwe toets: startscherm met de naam ingevuld, andere seed, URL #/toets; de vorige poging blijft ingediend', () => {
+    const previous = attempt()
     click('[data-action="new-quiz"]')
-    quizPage(root)
-    const q = new URLSearchParams(location.hash.split('?')[1])
-    expect(q.get('seed')).not.toBe(String(SEED))
-    expect(q.has('aantal')).toBe(false)
-    expect(root.querySelector('.lead')!.textContent).toContain('1 opgave ')
     expect(root.querySelector('.quiz-start')).not.toBeNull()
+    expect(root.querySelector('.lead')!.textContent).toContain('1 opgave ')
+    expect(input('quiz-name').value).toBe('An <b>Peeters</b>')
+    expect(location.hash).toBe('#/toets')
+    start()
+    expect(attempt().id).not.toBe(previous.id)
+    expect(attempt().seed).not.toBe(previous.seed)
+    expect(location.hash).toBe('#/toets')
+    expect(loadAttempt(previous.id)).toEqual(previous)
   })
 
   it('taalwissel op de resultaatpagina: zelfde score in het Engels', () => {
@@ -321,8 +325,9 @@ describe('toets: resultaat', () => {
 })
 
 describe('toets: ingevuld blad op de afdruk', () => {
-  const { plan } = exercise
-  const other = exercise.askIndices[1]
+  let ex: SubnetExercise
+  let plan: SubnetExercise['plan']
+  let other: number
   const sheet = () => root.querySelector<HTMLElement>('.quiz-sheet')!
   const octetsOf = (field: string) => [...sheet().querySelectorAll<HTMLInputElement>(`input[data-field="q1-${field}"]`)].map((i) => i.value)
   /** Markering naast een waardeblok (het element na .prefix-input of .octets). */
@@ -331,8 +336,11 @@ describe('toets: ingevuld blad op de afdruk', () => {
   beforeEach(() => {
     render()
     start()
+    ex = exercise()
+    plan = ex.plan
+    other = ex.askIndices[1]
     // Gemengd: geleende bits fout, masker met één fout vakje, broadcast van het tweede subnet leeg, de rest juist.
-    fillCorrect(exercise)
+    fillCorrect(ex)
     type(input('q1-borrowed'), String(plan.borrowedBits + 1))
     type(root.querySelector<HTMLInputElement>('input[data-field="q1-newmask"][data-index="0"]')!, '0')
     for (let k = 0; k < 4; k++) type(root.querySelector<HTMLInputElement>(`input[data-field="q1-s${other}-broadcast"][data-index="${k}"]`)!, '')
@@ -342,8 +350,8 @@ describe('toets: ingevuld blad op de afdruk', () => {
 
   it('bevat de opgave en de kop', () => {
     expect(sheet().querySelector('h2')!.textContent).toBe('Ingevulde opgave')
-    expect(sheet().querySelector('.assignment')!.textContent).toContain(formatIp(exercise.network))
-    expect(sheet().querySelector('.assignment')!.textContent).toContain(String(exercise.requested))
+    expect(sheet().querySelector('.assignment')!.textContent).toContain(formatIp(ex.network))
+    expect(sheet().querySelector('.assignment')!.textContent).toContain(String(ex.requested))
   })
 
   it('ingevulde waarden in de vakjes, alleen-lezen; een leeg adres blijft leeg', () => {
@@ -382,6 +390,181 @@ describe('toets: ingevuld blad op de afdruk', () => {
     const print = css.indexOf('@media print')
     expect(css.slice(0, print)).toMatch(/\.quiz-sheet\s*\{[^}]*display:\s*none/)
     expect(css.slice(print)).toMatch(/\.quiz-sheet\s*\{[^}]*display:\s*block/)
+  })
+})
+
+describe('toets: tijd op het resultaat', () => {
+  afterEach(() => vi.useRealTimers())
+
+  it('start, ingediend en duur; na herladen dezelfde tijden', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 10, 10, 2, 10))
+    render()
+    start()
+    vi.setSystemTime(new Date(2026, 11, 10, 10, 16, 15))
+    click('button[type="submit"]', task())
+    click('[data-action="confirm"]')
+    const check = () => {
+      expect(root.querySelector('.quiz-started')!.textContent).toBe('10:02')
+      expect(root.querySelector('.quiz-submitted')!.textContent).toBe('10:16')
+      expect(root.querySelector('.quiz-duration')!.textContent).toBe('14 min 5 s')
+    }
+    check()
+    vi.setSystemTime(new Date(2026, 11, 10, 11, 0, 0))
+    render()
+    check()
+  })
+
+  it('een korte toets: 0 min 40 s', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 10, 9, 0, 0))
+    render()
+    start()
+    vi.setSystemTime(new Date(2026, 11, 10, 9, 0, 40))
+    click('button[type="submit"]', task())
+    click('[data-action="confirm"]')
+    expect(root.querySelector('.quiz-duration')!.textContent).toBe('0 min 40 s')
+  })
+})
+
+describe('toets: één poging over tabbladen heen', () => {
+  /** Een ander tabblad dat dezelfde opslag (localStorage) wijzigt, laat dit tabblad een storage-event zien. */
+  const otherTabChanges = (change: (a: QuizAttempt) => void) => {
+    const a = attempt()
+    change(a)
+    localStorage.setItem(attemptKey(a.id), JSON.stringify(a))
+    window.dispatchEvent(new StorageEvent('storage', { key: attemptKey(a.id) }))
+  }
+
+  beforeEach(() => {
+    render()
+    start()
+  })
+
+  it('gedupliceerd tabblad (zelfde sessionStorage): dezelfde toets met dezelfde antwoorden', () => {
+    type(input('q1-borrowed'), '4')
+    const first = attempt()
+    render() // het duplicaat bouwt de pagina op met dezelfde poging-id
+    expect(attempt().id).toBe(first.id)
+    expect(input('q1-borrowed').value).toBe('4')
+  })
+
+  it('ingediend in een ander tabblad: dit tabblad toont het resultaat met de antwoorden van dat moment', () => {
+    type(input('q1-borrowed'), '4')
+    otherTabChanges((a) => {
+      a.submitted = true
+      a.submittedAt = new Date().toISOString()
+    })
+    expect(root.querySelector('.quiz-result')).not.toBeNull()
+    expect(root.querySelector('.quiz-task')).toBeNull()
+    expect(attempt().answers['q1-borrowed']).toBe('4')
+  })
+
+  it('bevestigen in een verouderd tabblad overschrijft niets en toont het bestaande resultaat', () => {
+    type(input('q1-borrowed'), '4')
+    click('button[type="submit"]', task())
+    // Intussen leeg ingediend in het duplicaat (zonder storage-event, bv. een trage browser).
+    const a = attempt()
+    a.answers = {}
+    a.submitted = true
+    a.submittedAt = '2026-12-10T10:00:00.000Z'
+    localStorage.setItem(attemptKey(a.id), JSON.stringify(a))
+    click('[data-action="confirm"]')
+    expect(root.querySelector('.quiz-result')).not.toBeNull()
+    expect(attempt().answers).toEqual({})
+    expect(attempt().submittedAt).toBe('2026-12-10T10:00:00.000Z')
+  })
+
+  it('verder typen in een verouderd tabblad bewaart niets en toont het bestaande resultaat', () => {
+    const a = attempt()
+    a.submitted = true
+    a.submittedAt = '2026-12-10T10:00:00.000Z'
+    localStorage.setItem(attemptKey(a.id), JSON.stringify(a))
+    type(input('q1-hosts'), '62')
+    expect(root.querySelector('.quiz-result')).not.toBeNull()
+    expect(attempt().answers).toEqual({})
+  })
+
+  it('een nieuw tabblad (eigen sessionStorage) start een andere toets; de eerste blijft ongewijzigd', () => {
+    type(input('q1-borrowed'), '4')
+    const first = attempt()
+    sessionStorage.clear()
+    clearProgressMemory()
+    render()
+    expect(root.querySelector('.quiz-start')).not.toBeNull()
+    expect(attempt().id).not.toBe(first.id)
+    expect(attempt().seed).not.toBe(first.seed)
+    expect(loadAttempt(first.id)).toEqual(first)
+  })
+})
+
+describe('toets: nakijkmodus', () => {
+  const [reviewed] = generateQuiz(12345)
+
+  it('een link met seed toont de opgave en de uitwerking, zonder invulvelden of naamveld', () => {
+    render('#/toets?seed=12345&v=3.3')
+    expect(root.querySelector('.quiz-review-notice')!.textContent).toContain('Je kunt er geen toets mee afleggen')
+    expect(root.querySelectorAll('.notice')).toHaveLength(1)
+    expect(root.querySelector('.assignment')!.textContent).toContain(formatIp(reviewed.network))
+    expect(root.querySelectorAll('input')).toHaveLength(0)
+    expect(root.querySelector('.quiz-start, .quiz-task, .quiz-result, button[type="submit"]')).toBeNull()
+    expect(root.querySelector('.steps')).not.toBeNull()
+    expect(root.querySelector('.subnet-table')).not.toBeNull()
+    expect(root.querySelector('.overview')).toBeNull()
+    expect(root.textContent).not.toContain('jij:')
+    const asked = [...root.querySelectorAll('.subnet-table tbody tr.asked th')].map((th) => th.textContent)
+    expect(asked).toEqual(reviewed.askIndices.map((i) => String(i + 1)))
+    expect(currentAttemptId()).toBeNull()
+  })
+
+  it('zelfde opgave als het ingediende resultaat', () => {
+    render()
+    start()
+    click('button[type="submit"]', task())
+    click('[data-action="confirm"]')
+    const href = root.querySelector<HTMLAnchorElement>('.quiz-meta a')!.getAttribute('href')!
+    const ex = exercise()
+    render(href.slice(href.indexOf('#')))
+    expect(root.querySelector('.assignment')!.textContent).toContain(formatIp(ex.network))
+    expect(root.querySelector('.assignment')!.textContent).toContain(String(ex.requested))
+  })
+
+  it('een link van een oudere versie toont ook de melding over de versie, zonder aantal', () => {
+    render('#/toets?seed=12345&aantal=5&v=3')
+    expect(root.querySelectorAll('.notice')).toHaveLength(2)
+    expect(location.hash).toBe('#/toets?seed=12345&v=3.3')
+  })
+
+  it('"Een toets afleggen" na een ingediende toets geeft een nieuwe toets', () => {
+    render()
+    start()
+    click('button[type="submit"]', task())
+    click('[data-action="confirm"]')
+    const done = attempt()
+    render('#/toets?seed=12345&v=3.3')
+    const link = root.querySelector<HTMLAnchorElement>('[data-action="take-quiz"]')!
+    expect(link.getAttribute('href')).toBe('#/toets')
+    link.click()
+    render('#/toets')
+    expect(root.querySelector('.quiz-start')).not.toBeNull()
+    expect(attempt().id).not.toBe(done.id)
+  })
+
+  it('menulink Toets navigeert vanuit de nakijkmodus', () => {
+    const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf8')
+    document.body.innerHTML = html.slice(html.indexOf('<body>') + 6, html.indexOf('<script'))
+    location.hash = '#/toets?seed=12345&v=3.3'
+    startRouter(document.querySelector<HTMLElement>('#app')!, { '/toets': quizPage }, () => {})
+    const event = new MouseEvent('click', { bubbles: true, cancelable: true })
+    document.querySelector('.site-header nav a[href="#/toets"]')!.dispatchEvent(event)
+    expect(event.defaultPrevented).toBe(false)
+  })
+
+  it('Engelse nakijkmodus', () => {
+    setLang('en')
+    render('#/toets?seed=12345&v=3.3')
+    expect(root.querySelector('.quiz-review-notice')!.textContent).toContain('You cannot take a quiz with it')
+    expect(root.querySelector('[data-action="take-quiz"]')!.textContent).toBe('Take a quiz')
   })
 })
 

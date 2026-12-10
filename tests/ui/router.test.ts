@@ -68,6 +68,20 @@ describe('router', () => {
     expect(other.defaultPrevented).toBe(false)
   })
 
+  it('een pagina met data-nav-leave laat de klik op de eigen menulink wel navigeren; de volgende pagina niet meer', async () => {
+    await go('#/analyse?seed=5')
+    root.dataset.navLeave = ''
+    const link = document.querySelector<HTMLAnchorElement>('nav a[href="#/analyse"]')!
+    const event = new MouseEvent('click', { bubbles: true, cancelable: true })
+    link.dispatchEvent(event)
+    expect(event.defaultPrevented).toBe(false)
+    await go('#/analyse?seed=6')
+    expect(root.dataset.navLeave).toBeUndefined()
+    const again = new MouseEvent('click', { bubbles: true, cancelable: true })
+    link.dispatchEvent(again)
+    expect(again.defaultPrevented).toBe(true)
+  })
+
   it('"Naar inhoud" zet de focus op de inhoud zonder de hash te wijzigen', async () => {
     await go('#/analyse?seed=7')
     const event = new MouseEvent('click', { bubbles: true, cancelable: true })

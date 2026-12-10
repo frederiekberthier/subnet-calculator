@@ -23,6 +23,8 @@ export function startRouter(root: HTMLElement, routes: Record<string, Page>, not
   const render = () => {
     const path = currentPath()
     root.replaceChildren()
+    // Een pagina kan dit zelf weer zetten (zie hieronder); standaard blokkeert het menu een klik op de huidige pagina.
+    delete root.dataset.navLeave
     // Object.hasOwn: anders worden namen als #hasOwnProperty of #constructor als route gezien (issue #13).
     ;(Object.hasOwn(routes, path) ? routes[path] : notFound)(root)
     document.querySelectorAll<HTMLAnchorElement>('.site-header nav a').forEach((a) => {
@@ -55,9 +57,10 @@ export function startRouter(root: HTMLElement, routes: Record<string, Page>, not
     root.focus()
   })
   // Een klik op het menu-item van de huidige pagina mag de opgave (en de antwoorden) niet wissen (issue #5).
+  // Uitzondering: een pagina met data-nav-leave op de root (nakijkmodus van de toets) laat de klik wel navigeren.
   document.querySelector('.site-header nav')?.addEventListener('click', (e) => {
     const link = (e.target as HTMLElement).closest('a')
-    if (link && link.getAttribute('href') === `#${currentPath()}`) e.preventDefault()
+    if (link && link.getAttribute('href') === `#${currentPath()}` && root.dataset.navLeave === undefined) e.preventDefault()
   })
   render()
 

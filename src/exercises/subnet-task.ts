@@ -117,7 +117,8 @@ export function evaluateSubnetTask(form: HTMLElement, ex: SubnetExercise, idPref
 }
 
 /** Uitwerking: overzicht met "jij: …", stappen, binaire uitwerking en de tabel met alle subnetten (zonder titel). */
-export function subnetSolutionHtml(ex: SubnetExercise, answers: Answer[]): string {
+/** Uitwerking; zonder antwoorden (nakijkmodus van de toets) vervalt het overzicht met "jij: …". */
+export function subnetSolutionHtml(ex: SubnetExercise, answers?: Answer[]): string {
   const m = t()
   const s = m.subnetting
   const { plan } = ex
@@ -149,9 +150,13 @@ export function subnetSolutionHtml(ex: SubnetExercise, answers: Answer[]): strin
         </table>
       </div>`
 
-  return `
+  const overview = answers
+    ? `
       <h3>${m.common.overview}</h3>
-      ${overviewHtml(answers)}
+      ${overviewHtml(answers)}`
+    : ''
+
+  return `${overview}
 
       <h3>${m.common.steps}</h3>
       <ol class="steps">
