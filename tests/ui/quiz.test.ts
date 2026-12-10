@@ -12,9 +12,8 @@ import { startRouter } from '../../src/router'
 import { clearProgressMemory } from '../../src/ui/quiz-state'
 
 const SEED = 42
-const COUNT = 3
 const HASH = `#/toets?seed=${SEED}`
-const exercises = generateQuiz(SEED)
+const [exercise] = generateQuiz(SEED)
 
 let root: HTMLElement
 
@@ -27,22 +26,23 @@ function render(hash = HASH): HTMLElement {
   return root
 }
 
-const visible = () => root.querySelector<HTMLElement>('.quiz-task:not([hidden])')!
+const task = () => root.querySelector<HTMLElement>('.quiz-task')!
 const input = (id: string) => root.querySelector<HTMLInputElement>(`#${id}`)!
 const type = (el: HTMLInputElement, value: string) => {
   el.value = value
   el.dispatchEvent(new Event('input', { bubbles: true }))
 }
 const click = (selector: string, scope: ParentNode = root) => scope.querySelector<HTMLButtonElement>(selector)!.click()
+const dialog = () => root.querySelector<HTMLDialogElement>('dialog')!
 
 function start(name = 'An Peeters') {
   type(input('quiz-name'), name)
   root.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }))
 }
 
-/** Vul opgave i (vanaf 0) volledig juist in. */
-function fillCorrect(i: number, ex: SubnetExercise) {
-  const p = `q${i + 1}-`
+/** Vul de opgave volledig juist in. */
+function fillCorrect(ex: SubnetExercise) {
+  const p = 'q1-'
   const { plan } = ex
   type(input(`${p}borrowed`), String(plan.borrowedBits))
   type(input(`${p}newprefix`), String(plan.newPrefix))
@@ -60,9 +60,8 @@ function fillCorrect(i: number, ex: SubnetExercise) {
   }
 }
 
-/** Elke toetsopgave: 5 berekeningsvelden + 4 adressen voor elk van de 2 subnetten. */
+/** De toetsopgave: 5 berekeningsvelden + 4 adressen voor elk van de 2 subnetten. */
 const FIELDS = 13
-const fieldCount = (_ex: SubnetExercise) => FIELDS
 
 beforeEach(() => {
   sessionStorage.clear()
@@ -83,12 +82,12 @@ describe('toets: startscherm', () => {
   it('#/toets toont het startscherm en zet seed en versie in de URL, zonder aantal', () => {
     render('#/toets')
     expect(root.querySelector('h1')!.textContent).toBe('Toets subnetten')
-    expect(root.querySelector('.lead')!.textContent).toContain('3 opgaves')
+    expect(root.querySelector('.lead')!.textContent).toContain('1 opgave ')
     expect(root.querySelector('.lead')!.textContent).toContain('Expert')
     const q = new URLSearchParams(location.hash.split('?')[1])
     expect(q.get('seed')).toMatch(/^\d+$/)
     expect(q.has('aantal')).toBe(false)
-    expect(q.get('v')).toBe('3.2')
+    expect(q.get('v')).toBe('3.3')
   })
 
   it('Start toets is pas bruikbaar met een naam', () => {
@@ -112,7 +111,7 @@ describe('toets: startscherm', () => {
     render()
     await vi.waitFor(() => expect(root.querySelector('.quiz-ip')!.textContent).toBe('onbekend'))
     start()
-    expect(visible().querySelector('h2')!.textContent).toBe('Opgave 1 van 3')
+    expect(task().querySelector('h2')!.textContent).toBe('Opgave')
   })
 
   it('oudere versie in de link wordt gemeld', () => {
@@ -120,29 +119,38 @@ describe('toets: startscherm', () => {
     expect(root.querySelector('.notice')).not.toBeNull()
   })
 
-  it('een link van versie 1 van de toets (aantal=5, v=3) toont de melding en 3 opgaves', () => {
+  it('een link van versie 1 van de toets (aantal=5, v=3) toont de melding en 1 opgave', () => {
     render('#/toets?seed=12345&aantal=5&v=3')
     expect(root.querySelector('.notice')).not.toBeNull()
-    expect(root.querySelector('.lead')!.textContent).toContain('3 opgaves')
-    expect(location.hash).toBe('#/toets?seed=12345&v=3.2')
+    expect(root.querySelector('.lead')!.textContent).toContain('1 opgave ')
+    expect(location.hash).toBe('#/toets?seed=12345&v=3.3')
+  })
+
+  it('een link van versie 2 van de toets (3 opgaves, v=3.2) toont de melding', () => {
+    render('#/toets?seed=12345&v=3.2')
+    expect(root.querySelector('.notice')).not.toBeNull()
+    expect(location.hash).toBe('#/toets?seed=12345&v=3.3')
   })
 })
 
-describe('toets: opgaves', () => {
+describe('toets: opgave', () => {
   beforeEach(() => {
     render()
     start()
   })
 
-  it('één opgave zichtbaar, met voortgang', () => {
-    expect(root.querySelectorAll('.quiz-task')).toHaveLength(COUNT)
-    expect(root.querySelectorAll('.quiz-task:not([hidden])')).toHaveLength(1)
-    expect(visible().querySelector('h2')!.textContent).toBe('Opgave 1 van 3')
+  it('één opgave met kop "Opgave", zonder Vorige, Volgende of voortgang', () => {
+    expect(root.querySelectorAll('.quiz-task')).toHaveLength(1)
+    expect(task().querySelector('h2')!.textContent).toBe('Opgave')
+    expect(root.querySelector('[data-action="previous"], [data-action="submit-quiz"]')).toBeNull()
+    expect(root.textContent).not.toMatch(/Vorige|Volgende|van 1/)
+    const buttons = [...task().querySelectorAll('button')].map((b) => b.textContent)
+    expect(buttons).toEqual(['Toets indienen'])
   })
 
   it('zelfde velden als de oefening Subnetten', () => {
-    const legends = [...visible().querySelectorAll('.subnet-card legend')].map((l) => l.textContent)
-    expect(legends).toEqual(['Subnet 1', `Subnet ${exercises[0].askIndices[1] + 1}`])
+    const legends = [...task().querySelectorAll('.subnet-card legend')].map((l) => l.textContent)
+    expect(legends).toEqual(['Subnet 1', `Subnet ${exercise.askIndices[1] + 1}`])
     for (const id of ['q1-borrowed', 'q1-newprefix', 'q1-subnets', 'q1-hosts']) expect(input(id)).not.toBeNull()
   })
 
@@ -155,51 +163,30 @@ describe('toets: opgaves', () => {
     expect(root.querySelector('.solution, .feedback-area')).toBeNull()
   })
 
-  it('Enter / Volgende controleert niet: geen markering, enkel naar de volgende opgave', () => {
+  it('Enter in het laatste veld controleert niet, maar vraagt om bevestiging om in te dienen', () => {
     type(input('q1-borrowed'), '99')
-    visible().querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }))
+    task().querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }))
     expect(root.querySelector('.is-ok, .is-wrong, .is-empty, [aria-invalid]')).toBeNull()
     expect(root.textContent).not.toMatch(/[✓✗]/)
-    expect(visible().querySelector('h2')!.textContent).toBe('Opgave 2 van 3')
+    expect(dialog().open).toBe(true)
   })
 
-  it('Vorige op opgave 1 is uitgeschakeld; op de laatste opgave staat Toets indienen i.p.v. Volgende', () => {
-    expect(visible().querySelector<HTMLButtonElement>('[data-action="previous"]')!.disabled).toBe(true)
-    click('button[type="submit"]', visible())
-    click('button[type="submit"]', visible())
-    expect(visible().querySelector('h2')!.textContent).toBe('Opgave 3 van 3')
-    expect(visible().querySelector('button[type="submit"]')!.textContent).toBe('Toets indienen')
-    expect(visible().querySelector('[data-action="submit-quiz"]')).toBeNull()
-  })
-
-  it('antwoorden blijven behouden bij Vorige / Volgende', () => {
-    click('button[type="submit"]', visible())
-    type(input('q2-borrowed'), '5')
-    click('button[type="submit"]', visible())
-    click('[data-action="previous"]', visible())
-    expect(visible().querySelector('h2')!.textContent).toBe('Opgave 2 van 3')
-    expect(input('q2-borrowed').value).toBe('5')
-  })
-
-  it('herladen op opgave 3 behoudt opgave en antwoorden', () => {
+  it('herladen behoudt de antwoorden', () => {
     type(input('q1-hosts'), '62')
-    click('button[type="submit"]', visible())
-    click('button[type="submit"]', visible())
-    type(root.querySelector<HTMLInputElement>('input[data-field="q3-newmask"][data-index="0"]')!, '255')
+    type(root.querySelector<HTMLInputElement>('input[data-field="q1-newmask"][data-index="0"]')!, '255')
     render()
-    expect(visible().querySelector('h2')!.textContent).toBe('Opgave 3 van 3')
+    expect(task().querySelector('h2')!.textContent).toBe('Opgave')
     expect(input('q1-hosts').value).toBe('62')
-    expect(root.querySelector<HTMLInputElement>('input[data-field="q3-newmask"][data-index="0"]')!.value).toBe('255')
+    expect(root.querySelector<HTMLInputElement>('input[data-field="q1-newmask"][data-index="0"]')!.value).toBe('255')
   })
 
-  it('taalwissel (router.rerender) behoudt opgave en antwoorden', () => {
+  it('taalwissel (router.rerender) behoudt de antwoorden', () => {
     const router = startRouter(root, { '/toets': quizPage }, () => {})
-    click('button[type="submit"]', visible())
-    type(input('q2-subnets'), '16')
+    type(input('q1-subnets'), '16')
     setLang('en')
     router.rerender()
-    expect(visible().querySelector('h2')!.textContent).toBe('Exercise 2 of 3')
-    expect(input('q2-subnets').value).toBe('16')
+    expect(task().querySelector('h2')!.textContent).toBe('Exercise')
+    expect(input('q1-subnets').value).toBe('16')
   })
 })
 
@@ -209,23 +196,24 @@ describe('toets: indienen', () => {
     start()
   })
 
-  it('bevestiging meldt het aantal lege velden; annuleren blijft op dezelfde opgave', () => {
-    fillCorrect(0, exercises[0])
-    type(input('q2-borrowed'), '3')
-    click('button[type="submit"]', visible())
-    click('[data-action="submit-quiz"]', visible())
-    const dialog = root.querySelector<HTMLDialogElement>('dialog')!
-    expect(dialog.open).toBe(true)
-    const empty = fieldCount(exercises[1]) - 1 + fieldCount(exercises[2])
-    expect(dialog.textContent).toContain(`Er zijn nog ${empty} velden leeg.`)
-    click('[data-action="cancel"]', dialog)
-    expect(dialog.open).toBe(false)
-    expect(visible().querySelector('h2')!.textContent).toBe('Opgave 2 van 3')
-    expect(input('q2-borrowed').value).toBe('3')
+  it('bevestiging meldt het aantal lege velden; annuleren laat de antwoorden staan', () => {
+    type(input('q1-borrowed'), '3')
+    click('button[type="submit"]', task())
+    expect(dialog().open).toBe(true)
+    expect(dialog().textContent).toContain(`Er zijn nog ${FIELDS - 1} velden leeg.`)
+    click('[data-action="cancel"]', dialog())
+    expect(dialog().open).toBe(false)
+    expect(input('q1-borrowed').value).toBe('3')
+  })
+
+  it('alles ingevuld: de bevestiging meldt dat alle velden ingevuld zijn', () => {
+    fillCorrect(exercise)
+    click('button[type="submit"]', task())
+    expect(dialog().textContent).toContain('Alle velden zijn ingevuld.')
   })
 
   it('na bevestigen: resultaat, geen invulvelden meer, ook na herladen', () => {
-    click('[data-action="submit-quiz"]', visible())
+    click('button[type="submit"]', task())
     click('[data-action="confirm"]')
     expect(root.querySelector('.quiz-result')).not.toBeNull()
     expect(root.querySelector('input')).toBeNull()
@@ -239,24 +227,21 @@ describe('toets: resultaat', () => {
     render()
     await vi.waitFor(() => expect(root.querySelector('.quiz-ip')!.textContent).toBe('81.82.83.84'))
     start('An <b>Peeters</b>')
-    // Opgave 1 volledig juist, maar één vakje van het nieuwe masker fout; opgave 2 enkel de geleende bits; opgave 3 leeg.
-    fillCorrect(0, exercises[0])
+    // Volledig juist, maar één vakje van het nieuwe masker fout.
+    fillCorrect(exercise)
     type(root.querySelector<HTMLInputElement>('input[data-field="q1-newmask"][data-index="0"]')!, '0')
-    type(input('q2-borrowed'), String(exercises[1].plan.borrowedBits))
-    click('[data-action="submit-quiz"]', visible())
+    click('button[type="submit"]', task())
     click('[data-action="confirm"]')
   })
 
-  const total = () => exercises.reduce((sum, ex) => sum + fieldCount(ex), 0)
-
   it('score per veld: een adres met één fout vakje telt als één fout veld', () => {
-    const rows = [...root.querySelectorAll('.quiz-scores tbody tr')].map((tr) => [...tr.children].map((c) => c.textContent).join(' '))
-    const n0 = fieldCount(exercises[0])
-    expect(rows[0]).toBe(`Opgave 1 ${n0 - 1}/${n0} (${Math.round(((n0 - 1) / n0) * 100)} %)`)
-    expect(rows[1]).toContain(`1/${fieldCount(exercises[1])}`)
-    expect(rows[2]).toContain(`0/${fieldCount(exercises[2])}`)
-    const correct = n0 - 1 + 1
-    expect(root.querySelector('.quiz-total strong')!.textContent).toBe(`${correct}/${total()} (${Math.round((correct / total()) * 100)} %)`)
+    const correct = FIELDS - 1
+    expect(root.querySelector('.quiz-total strong')!.textContent).toBe(`${correct}/${FIELDS} (${Math.round((correct / FIELDS) * 100)} %)`)
+  })
+
+  it('enkel de totaalscore, geen tabel met score per opgave', () => {
+    expect(root.querySelector('.quiz-result table')).toBeNull()
+    expect(root.textContent).not.toContain('Score per opgave')
   })
 
   it('naam (veilig getoond), datum, IP-adres en toetslink', () => {
@@ -265,19 +250,21 @@ describe('toets: resultaat', () => {
     expect(meta.textContent).toContain('An <b>Peeters</b>')
     expect(meta.textContent).toContain('81.82.83.84')
     expect(meta.textContent).toContain(new Date().toLocaleDateString('nl-BE', { dateStyle: 'short' } as Intl.DateTimeFormatOptions))
-    expect(meta.querySelector('a')!.getAttribute('href')).toContain(`#/toets?seed=${SEED}&v=3.2`)
+    expect(meta.querySelector('a')!.getAttribute('href')).toContain(`#/toets?seed=${SEED}&v=3.3`)
   })
 
-  it('uitwerking per opgave met "jij: …" naast een fout antwoord', () => {
+  it('één uitwerking met "jij: …" naast een fout antwoord', () => {
     const works = root.querySelectorAll('details.quiz-work')
-    expect(works).toHaveLength(COUNT)
-    expect(works[0].querySelector('summary')!.textContent).toContain('Uitwerking van opgave 1')
+    expect(works).toHaveLength(1)
+    const summary = works[0].querySelector('summary')!.textContent!
+    expect(summary).toContain('Uitwerking')
+    expect(summary).not.toContain('opgave 1')
     expect(works[0].textContent).toContain('jij:')
     expect(works[0].querySelector('.steps')).not.toBeNull()
     expect(works[0].querySelector('.subnet-table')).not.toBeNull()
   })
 
-  it('kopiëren: tekst met naam, datum, IP, link en scores op het klembord', async () => {
+  it('kopiëren: naam, datum, IP, link en totaalscore op het klembord, zonder regels per opgave', async () => {
     const writeText = vi.fn(async () => {})
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
     click('[data-action="copy"]')
@@ -285,9 +272,9 @@ describe('toets: resultaat', () => {
     const text = (writeText.mock.calls[0] as unknown as [string])[0]
     expect(text).toContain('Naam: An <b>Peeters</b>')
     expect(text).toContain('IP-adres: 81.82.83.84')
-    expect(text).toContain(`#/toets?seed=${SEED}&v=3.2`)
-    expect(text).toContain('Totaalscore:')
-    expect(text).toContain('Opgave 3: 0/')
+    expect(text).toContain(`#/toets?seed=${SEED}&v=3.3`)
+    expect(text).toContain(`Totaalscore: ${FIELDS - 1}/${FIELDS}`)
+    expect(text).not.toMatch(/Opgave \d/)
     expect(root.querySelector<HTMLElement>('.quiz-copy-fallback')!.hidden).toBe(true)
   })
 
@@ -312,13 +299,13 @@ describe('toets: resultaat', () => {
     for (const selector of ['.site-header', '.site-footer', '.actions']) expect(print).toContain(selector)
   })
 
-  it('Nieuwe toets: andere seed, geen aantal, startscherm met 3 opgaves', () => {
+  it('Nieuwe toets: andere seed, geen aantal, startscherm met 1 opgave', () => {
     click('[data-action="new-quiz"]')
     quizPage(root)
     const q = new URLSearchParams(location.hash.split('?')[1])
     expect(q.get('seed')).not.toBe(String(SEED))
     expect(q.has('aantal')).toBe(false)
-    expect(root.querySelector('.lead')!.textContent).toContain('3 opgaves')
+    expect(root.querySelector('.lead')!.textContent).toContain('1 opgave ')
     expect(root.querySelector('.quiz-start')).not.toBeNull()
   })
 

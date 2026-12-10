@@ -76,7 +76,7 @@ Online: <https://www.graduaatiot.be/subnetting/>
     <td valign="top">✓</td>
     <td valign="top"><b>Toets</b> (subnetten)</td>
     <td valign="top"><code>#/toets</code></td>
-    <td valign="top">3 opgaves Subnetten op niveau Expert (telkens subnet 1 en één willekeurig ander subnet) zonder hulp; pas na het indienen volgen de score en de uitwerking. Zie <a href="#toets">Toets</a>.</td>
+    <td valign="top">1 opgave Subnetten op niveau Expert (subnet 1 en één willekeurig ander subnet) zonder hulp; pas na het indienen volgen de score en de uitwerking. Zie <a href="#toets">Toets</a>.</td>
   </tr>
 </table>
 
@@ -96,28 +96,28 @@ Elke oefening heeft drie niveaus: **Basis**, **Gevorderd** en **Expert**.
 - **Controleer** toont per veld ✓ of ✗ (fout: rode rand, leeg: gestreepte rand) en een tip bij een fout formaat. **Toon oplossing** geeft de volledige uitwerking, met "jij: …" naast elk fout antwoord.
 
 ## Toets
-Op `#/toets` legt een student een toets af: altijd **3 opgaves Subnetten** (oefening 3), op niveau **Expert**, met dezelfde velden en controleregels als de oefening.
+Op `#/toets` legt een student een toets af: altijd **1 opgave Subnetten** (oefening 3), op niveau **Expert**, met dezelfde velden en controleregels als de oefening.
 
-- **2 subnetten per opgave**: anders dan in de oefening (4 subnetten) schrijft de student per toetsopgave maar 2 subnetten uit: altijd **subnet 1** en één **willekeurig ander** subnet (subnet 2 tot het laatste). Welk subnet dat is, ligt vast in de toetslink (seed), dus iedereen met dezelfde link krijgt dezelfde subnetten. Per opgave zijn er zo 13 velden, 39 voor de hele toets.
+- **2 subnetten**: anders dan in de oefening (4 subnetten) schrijft de student in de toets maar 2 subnetten uit: altijd **subnet 1** en één **willekeurig ander** subnet (subnet 2 tot het laatste). Welk subnet dat is, ligt vast in de toetslink (seed), dus iedereen met dezelfde link krijgt dezelfde subnetten. De toets heeft zo 13 velden.
 
 - **Startscherm**: uitleg, een **verplichte naam**, de datum en het IP-adres (zie hieronder). "Start toets" werkt pas als er een naam ingevuld is.
-- **Tijdens de toets**: één opgave per scherm ("Opgave 2 van 3"), met Vorige en Volgende. Er is **geen** Controleer, Toon oplossing, Nieuwe oefening of niveaukeuze, en geen enkel veld wordt gemarkeerd. Enter springt zoals in de oefeningen door de velden; in het laatste veld gaat Enter naar de volgende opgave.
-- **Indienen** kan vanaf elke opgave ("Toets indienen"). Een bevestiging meldt hoeveel velden nog leeg zijn; daarna zijn de antwoorden niet meer aan te passen.
-- **Score per veld**: elk juist veld telt voor één punt, een leeg of fout veld voor nul. Een adres of masker in 4 vakjes telt als **één** veld (één fout vakje = het hele adres fout), net als in het overzicht van de oefening. Het resultaat toont de totaalscore (bv. 33/39, 85 %) en de score per opgave.
-- **Resultaat**: naam, datum en tijd, IP-adres, toetslink en de scores, plus per opgave de volledige uitwerking (openklappen) met "jij: …" naast elk fout antwoord.
-  - **Afdrukken** (ook als PDF): enkel de gegevens en de scores, zonder menu, voettekst, knoppen of uitwerkingen.
+- **Tijdens de toets**: de opgave met onder de velden de knop "Toets indienen". Er is **geen** Controleer, Toon oplossing, Nieuwe oefening of niveaukeuze, en geen enkel veld wordt gemarkeerd. Enter springt zoals in de oefeningen door de velden; in het laatste veld vraagt Enter om de toets in te dienen.
+- **Indienen** ("Toets indienen"): een bevestiging meldt hoeveel velden nog leeg zijn; daarna zijn de antwoorden niet meer aan te passen.
+- **Score per veld**: elk juist veld telt voor één punt, een leeg of fout veld voor nul. Een adres of masker in 4 vakjes telt als **één** veld (één fout vakje = het hele adres fout), net als in het overzicht van de oefening. Het resultaat toont de totaalscore (bv. 11/13, 85 %).
+- **Resultaat**: naam, datum en tijd, IP-adres, toetslink en de totaalscore, plus de volledige uitwerking (openklappen) met "jij: …" naast elk fout antwoord.
+  - **Afdrukken** (ook als PDF): enkel de gegevens en de score, zonder menu, voettekst, knoppen of uitwerking.
   - **Kopieer resultaat**: dezelfde gegevens als tekst op het klembord, bv. om in te dienen op het leerplatform. Lukt kopiëren niet, dan verschijnt de tekst in een tekstvak om zelf te kopiëren.
   - **Nieuwe toets**: een andere toets (nieuwe seed).
-- **Bewaard per tabblad**: naam, antwoorden, huidige opgave en het resultaat blijven bewaard bij herladen of een taalwissel, maar enkel in hetzelfde browsertabblad (`sessionStorage`). Een nieuw tabblad of venster begint een lege toets.
+- **Bewaard per tabblad**: naam, antwoorden en het resultaat blijven bewaard bij herladen of een taalwissel, maar enkel in hetzelfde browsertabblad (`sessionStorage`). Een nieuw tabblad of venster begint een lege toets.
 
 ### Toetslink
-Bv. `https://www.graduaatiot.be/subnetting/#/toets?seed=12345&v=3.2`:
-- `seed` – bepaalt de opgaves en de gevraagde subnetten: dezelfde link geeft iedereen exact dezelfde toets. Zo kan de docent een toets klassikaal bespreken of iedereen dezelfde toets geven. Zonder `seed` kiest de site er zelf een.
-- `v` – versie van de toets: `<generatorversie>.<toetsversie>`, nu `3.2`. De generatorversie (`GENERATOR_VERSION` in `src/lib/generators.ts`) is dezelfde als bij [Opgave delen](#opgave-delen); de toetsversie (`QUIZ_VERSION` in `src/lib/quiz.ts`) gaat omhoog als de samenstelling van de toets verandert. Een link met een andere `v` toont een melding dat de opgaves kunnen verschillen.
+Bv. `https://www.graduaatiot.be/subnetting/#/toets?seed=12345&v=3.3`:
+- `seed` – bepaalt de opgave en de gevraagde subnetten: dezelfde link geeft iedereen exact dezelfde toets. Zo kan de docent een toets klassikaal bespreken of iedereen dezelfde toets geven. Zonder `seed` kiest de site er zelf een.
+- `v` – versie van de toets: `<generatorversie>.<toetsversie>`, nu `3.3`. De generatorversie (`GENERATOR_VERSION` in `src/lib/generators.ts`) is dezelfde als bij [Opgave delen](#opgave-delen); de toetsversie (`QUIZ_VERSION` in `src/lib/quiz.ts`) gaat omhoog als de samenstelling van de toets verandert. Een link met een andere `v` toont een melding dat de opgaves kunnen verschillen.
 
-Links van de eerste versie van de toets (`…&aantal=5&v=3`, 5 opgaves met 4 subnetten) tonen daarom die melding; `aantal` wordt genegeerd en uit de link gehaald.
+Links van eerdere versies van de toets tonen daarom die melding: de eerste versie (`…&aantal=5&v=3`, 5 opgaves met 4 subnetten) en de tweede (`…&v=3.2`, 3 opgaves met 2 subnetten). `aantal` wordt genegeerd en uit de link gehaald.
 
-De opgaveseeds worden afgeleid van de toetsseed, dus `#/subnetten?seed=12345` geeft niet de eerste toetsopgave.
+De opgaveseed wordt afgeleid van de toetsseed, dus `#/subnetten?seed=12345` geeft niet de toetsopgave.
 
 ### IP-adres (`ip.php`)
 De browser kent zijn eigen IP-adres niet. Daarom vraagt de toets het op bij `ip.php` op de eigen server (`public/ip.php`, komt bij de build mee in `dist/`). Dat script geeft enkel het adres terug zoals de server het ziet en logt of bewaart niets.
@@ -209,7 +209,7 @@ De build gebruikt relatieve paden (`base: './'` in `vite.config.ts`) en hash-rou
   - `ipv4.ts` – rekenkern IPv4 (adressen, maskers, netwerk/broadcast, klassen, subnetten)
   - `ipv6.ts` – rekenkern IPv6 (inlezen, voorloopnullen, lege groepen, `::`, controle van het ingekorte adres)
   - `generators.ts` – opgaves per oefening en niveau (met `GENERATOR_VERSION`)
-  - `quiz.ts` – opgaves en score van de toets; `client-ip.ts` – IP-adres opvragen bij `ip.php`
+  - `quiz.ts` – opgave en score van de toets; `client-ip.ts` – IP-adres opvragen bij `ip.php`
   - `check.ts` – controle van antwoorden en regel voor automatisch doorspringen; `random.ts` – random met seed; `html.ts` – escaping
 - `src/exercises/` – de vier oefenpagina's: `binary.ts` (omrekenen), `analyze.ts` (adresanalyse), `subnet.ts` (subnetten), `ipv6.ts` (IPv6 inkorten), en de toets `quiz.ts`
   - `subnet-task.ts` – één subnetopgave (velden, controle, uitwerking), gedeeld door de oefening Subnetten en de toets

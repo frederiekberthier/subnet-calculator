@@ -9,12 +9,12 @@ const query = () => new URLSearchParams(location.hash.split('?')[1])
 const manyQuizzes = (n: number) => Array.from({ length: n }, (_, i) => generateQuiz(i + 1)).flat()
 
 describe('toets: opgaves', () => {
-  it('altijd 3 opgaves', () => {
-    expect(QUIZ_COUNT).toBe(3)
-    for (const seed of [1, 42, 999_999]) expect(generateQuiz(seed)).toHaveLength(3)
+  it('altijd 1 opgave', () => {
+    expect(QUIZ_COUNT).toBe(1)
+    for (const seed of [1, 42, 999_999]) expect(generateQuiz(seed)).toHaveLength(1)
   })
 
-  it('dezelfde seed geeft dezelfde opgaves en subnetten in dezelfde volgorde', () => {
+  it('dezelfde seed geeft dezelfde opgave en subnetten', () => {
     expect(generateQuiz(42)).toEqual(generateQuiz(42))
     expect(generateQuiz(42)).not.toEqual(generateQuiz(43))
   })
@@ -76,18 +76,18 @@ describe('toets: instellingen in de URL', () => {
     location.hash = ''
   })
 
-  it('zonder parameters: seed en toetsversie 3.2 in de URL, geen aantal', () => {
+  it('zonder parameters: seed en toetsversie 3.3 in de URL, geen aantal', () => {
     location.hash = '#/toets'
     const state = readQuizState('/toets')
-    expect(quizVersion()).toBe('3.2')
+    expect(quizVersion()).toBe('3.3')
     expect(query().get('seed')).toBe(String(state.seed))
-    expect(query().get('v')).toBe('3.2')
+    expect(query().get('v')).toBe('3.3')
     expect(query().has('aantal')).toBe(false)
     expect(state.outdated).toBe(false)
   })
 
   it('een aantal in de link wordt genegeerd en verwijderd', () => {
-    location.hash = '#/toets?seed=3&aantal=10&v=3.2'
+    location.hash = '#/toets?seed=3&aantal=10&v=3.3'
     expect(readQuizState('/toets').outdated).toBe(false)
     expect(query().has('aantal')).toBe(false)
     expect(query().get('seed')).toBe('3')
@@ -96,7 +96,13 @@ describe('toets: instellingen in de URL', () => {
   it('een link van versie 1 van de toets (v=3) wordt gemeld', () => {
     location.hash = '#/toets?seed=12345&aantal=5&v=3'
     expect(readQuizState('/toets').outdated).toBe(true)
-    expect(query().get('v')).toBe('3.2')
+    expect(query().get('v')).toBe('3.3')
+  })
+
+  it('een link van versie 2 van de toets (3 opgaves, v=3.2) wordt gemeld', () => {
+    location.hash = '#/toets?seed=12345&v=3.2'
+    expect(readQuizState('/toets').outdated).toBe(true)
+    expect(query().get('v')).toBe('3.3')
   })
 
   it('het niveau van de oefeningen wordt niet aangeraakt', () => {
@@ -118,7 +124,7 @@ describe('toets: voortgang per tabblad', () => {
   afterEach(() => vi.restoreAllMocks())
 
   it('opslaan en teruglezen', () => {
-    const p = { ...emptyProgress(), name: 'An', ip: '1.2.3.4', started: true, current: 2, answers: { 'q1-borrowed': '3' } }
+    const p = { ...emptyProgress(), name: 'An', ip: '1.2.3.4', started: true, answers: { 'q1-borrowed': '3' } }
     saveProgress(state, p)
     expect(sessionStorage.getItem(progressKey(state))).not.toBeNull()
     clearProgressMemory()
@@ -128,11 +134,12 @@ describe('toets: voortgang per tabblad', () => {
   it('een andere seed geeft een lege toets; de sleutel bevat de toetsversie', () => {
     saveProgress(state, { ...emptyProgress(), started: true })
     expect(loadProgress({ ...state, seed: 6 })).toEqual(emptyProgress())
-    expect(progressKey(state)).toBe('subnetting.toets.5.v3.2')
+    expect(progressKey(state)).toBe('subnetting.toets.5.v3.3')
   })
 
-  it('bewaarde antwoorden van versie 1 van de toets worden niet geladen', () => {
+  it('bewaarde antwoorden van oudere versies van de toets worden niet geladen', () => {
     sessionStorage.setItem('subnetting.toets.5.5.v3', JSON.stringify({ ...emptyProgress(), started: true }))
+    sessionStorage.setItem('subnetting.toets.5.v3.2', JSON.stringify({ ...emptyProgress(), started: true }))
     expect(loadProgress(state)).toEqual(emptyProgress())
   })
 
